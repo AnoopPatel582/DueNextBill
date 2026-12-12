@@ -23,6 +23,9 @@ value class Paise(val value: Long) : Comparable<Paise> {
     companion object {
         val ZERO = Paise(0)
 
+        /** Anything smaller is a rounding difference, not a debt. Banks may round a bill to whole rupees. */
+        val ONE_RUPEE = Paise(100)
+
         /** `ofRupees(2549, 39)` is ₹2,549.39. For negative amounts use `-Paise.ofRupees(...)`. */
         fun ofRupees(rupees: Long, paise: Int = 0): Paise {
             require(rupees >= 0) { "rupees must not be negative: $rupees" }

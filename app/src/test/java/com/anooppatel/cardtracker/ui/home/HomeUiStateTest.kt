@@ -169,4 +169,23 @@ class HomeUiStateTest {
         state.cards.single().nextBill!!.amount shouldBe "-₹405.00"
         state.cards.single().notes shouldContainExactly listOf("You've paid more than you owe. The bank will adjust it.")
     }
+
+    @Test
+    fun `paying a bill that the bank rounded leaves nothing due, and no talk of a few paise`() {
+        fun stateOn(today: LocalDate): HomeUiState {
+            val paid = overview(
+                sbi, today, StatementAnchor(day(11, 8), rs(2957, 20)),
+                entries = listOf(payment(rs(2957), day(11, 20))),
+            )
+            return homeUiState(listOf(paid), today)
+        }
+
+        val afterDueDate = stateOn(day(12, 1))
+        afterDueDate.banner shouldBe Banner("Nothing due right now", "₹0", "No new spends to bill yet")
+        afterDueDate.cards.single().chip shouldBe Chip("Paid", Tone.GOOD)
+        afterDueDate.cards.single().lastBill.shouldBeNull()
+
+        // The 20 paise is all there is on the 8 Dec bill
+        stateOn(day(12, 13)).cards.single().chip shouldBe Chip("Nothing due", Tone.GOOD)
+    }
 }

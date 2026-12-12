@@ -21,11 +21,12 @@ class BillStatusPropertyTest {
     )
 
     @Test
-    fun `remaining is what is left after paying, never below zero`() = runTest {
+    fun `remaining is what is left after paying, or zero if that is under a rupee`() = runTest {
         checkAll(Arb.long(-1_000_000L..1_000_000L).map(::Paise), payments, days) { due, entries, today ->
             val status = paymentStatus(octBill, due, entries, today)
 
-            status.remaining shouldBe maxOf(due - status.paid, Paise.ZERO)
+            val left = due - status.paid
+            status.remaining shouldBe if (left < Paise.ONE_RUPEE) Paise.ZERO else left
         }
     }
 

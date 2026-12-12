@@ -141,4 +141,18 @@ class BillTest {
             LedgerEntry(EntryType.PAYMENT, rs(5), day(10, 10), convertedToEmi = true)
         }
     }
+
+    @Test
+    fun `an EMI line dated a day off the statement date is still billed, exactly once`() {
+        val anchor = StatementAnchor(LocalDate.of(2026, 10, 8), Paise.ZERO)
+        val card = BillingConfig(statementDay = 8, dueOffsetDays = 20)
+        fun emiPerBill(billDate: LocalDate): List<Paise> {
+            val line = EmiInstallment(billDate, Paise(19640), Paise(5779), Paise(1040))
+            return billsSince(anchor, card, emptyList(), listOf(line), today = LocalDate.of(2026, 12, 1)).map { it.emi }
+        }
+
+        emiPerBill(LocalDate.of(2026, 11, 7)) shouldBe listOf(Paise(26459), Paise.ZERO)
+        emiPerBill(LocalDate.of(2026, 11, 8)) shouldBe listOf(Paise(26459), Paise.ZERO)
+        emiPerBill(LocalDate.of(2026, 11, 9)) shouldBe listOf(Paise.ZERO, Paise(26459))
+    }
 }

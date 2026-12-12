@@ -9,6 +9,7 @@ import com.anooppatel.cardtracker.engine.Paise
 import com.anooppatel.cardtracker.engine.PaymentStatus
 import com.anooppatel.cardtracker.engine.ReminderKind
 import com.anooppatel.cardtracker.engine.StatementAnchor
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -112,10 +113,27 @@ class CardRepositoryTest {
     }
 
     @Test
-    fun `on the day of the latest statement there is no summary yet`() = runTest {
+    fun `a statement entered on its own day counts straight away`() = runTest {
         val repo = repositoryOn(day(11, 8))
         val id = repo.addCard(sbi)
         repo.saveStatement(id, StatementAnchor(day(11, 8), rs(2957, 20)))
+
+        val summary = repo.observeOverview(id).first()!!.summary!!
+        summary.lastStatement.status shouldBe PaymentStatus.UNPAID
+        summary.lastStatement.remaining shouldBe rs(2957, 20)
+        summary.nextBillSoFar.cycle.statementDate shouldBe day(12, 8)
+    }
+
+    @Test
+    fun `an impossible card or statement date is rejected, and nothing is saved`() = runTest {
+        val repo = repositoryOn(day(10, 31))
+        shouldThrow<IllegalArgumentException> { sbi.copy(statementDay = 0) }
+        shouldThrow<IllegalArgumentException> { sbi.copy(dueOffsetDays = 0) }
+
+        val id = repo.addCard(sbi)
+        shouldThrow<IllegalArgumentException> { repo.saveStatement(id, StatementAnchor(day(10, 9), rs(3595))) } // not the 8th
+        shouldThrow<IllegalArgumentException> { repo.saveStatement(id, StatementAnchor(day(11, 8), rs(3595))) } // not yet
+        shouldThrow<IllegalArgumentException> { repo.saveStatement(99, StatementAnchor(day(10, 8), rs(3595))) } // no such card
 
         repo.observeOverview(id).first()!!.summary.shouldBeNull()
     }
@@ -158,6 +176,7 @@ class CardRepositoryTest {
         }
         collector.cancel()
     }
+
     @Test
     fun `a bill generated after your last entered statement is marked as an estimate`() = runTest {
         val before = repositoryOn(day(11, 8))

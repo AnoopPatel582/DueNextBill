@@ -25,14 +25,15 @@ data class Bill(
 /** An official statement total we trust. Bills are computed forward from it ("observed beats computed"). */
 data class StatementAnchor(val statementDate: LocalDate, val totalDue: Paise)
 
-/** The bill for [cycle]: sums the entries dated inside it and the EMI lines billed on its statement date. */
+/** The bill for [cycle]: sums the entries and the EMI lines dated inside it. */
 fun billFor(
     cycle: Cycle,
     opening: Paise,
     entries: List<LedgerEntry>,
     installments: List<EmiInstallment>,
 ): Bill {
-    val inCycle = entries.filter { it.date >= cycle.start && it.date <= cycle.statementDate }
+    val dates = cycle.start..cycle.statementDate
+    val inCycle = entries.filter { it.date in dates }
 
     fun sumOf(vararg types: EntryType): Paise =
         inCycle
@@ -46,13 +47,14 @@ fun billFor(
         credits = sumOf(EntryType.CREDIT),
         payments = sumOf(EntryType.PAYMENT),
         emi = installments
-            .filter { it.billDate == cycle.statementDate }
+            .filter { it.billDate in dates } // a schedule can be a day off, and no line may go missing
             .fold(Paise.ZERO) { total, line -> total + line.total },
     )
 }
 
 /**
- * Every bill after [anchor], up to and including the cycle that contains [today].
+ * Every bill after [anchor], up to and including the cycle that contains [today]. The last one is always the
+ * bill still building up: on the anchor's own statement day, that is the cycle starting tomorrow.
  * Each bill's closing balance becomes the next bill's opening balance.
  * Entries on or before the anchor's statement date are already inside its total, so they are ignored.
  */
@@ -63,7 +65,7 @@ fun billsSince(
     installments: List<EmiInstallment>,
     today: LocalDate,
 ): List<Bill> {
-    require(cycleFor(anchor.statementDate, config).statementDate == anchor.statementDate) {
+    require(config.isStatementDate(anchor.statementDate)) {
         "${anchor.statementDate} is not a statement date for $config"
     }
 
@@ -71,11 +73,11 @@ fun billsSince(
     var opening = anchor.totalDue
     var cycle = cycleFor(anchor.statementDate.plusDays(1), config)
 
-    while (!cycle.start.isAfter(today)) {
+    do {
         val bill = billFor(cycle, opening, entries, installments)
         bills += bill
         opening = bill.closing
         cycle = cycleFor(cycle.statementDate.plusDays(1), config)
-    }
+    } while (!cycle.start.isAfter(today))
     return bills
 }

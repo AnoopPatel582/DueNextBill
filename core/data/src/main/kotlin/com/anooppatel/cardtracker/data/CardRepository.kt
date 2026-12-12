@@ -8,6 +8,7 @@ import com.anooppatel.cardtracker.engine.Reminder
 import com.anooppatel.cardtracker.engine.StatementAnchor
 import com.anooppatel.cardtracker.engine.amountThatMayMove
 import com.anooppatel.cardtracker.engine.cardSummary
+import com.anooppatel.cardtracker.engine.isStatementDate
 import com.anooppatel.cardtracker.engine.reminderFor
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -55,8 +56,17 @@ class CardRepository(private val db: AppDatabase, private val clock: Clock = Clo
     suspend fun addInstallments(cardId: Long, installments: List<EmiInstallment>) =
         ledger.insertInstallments(installments.map { it.toEntity(cardId) })
 
-    /** Records an official statement total. It becomes the new starting point if it is the latest. */
-    suspend fun saveStatement(cardId: Long, anchor: StatementAnchor) = ledger.upsertAnchor(anchor.toEntity(cardId))
+    /**
+     * Records an official statement total. It becomes the new starting point if it is the latest.
+     * Rejects a date this card has no statement on: once saved, it would break every calculation after it.
+     */
+    suspend fun saveStatement(cardId: Long, anchor: StatementAnchor) {
+        val card = requireNotNull(cards.byId(cardId)) { "no card with id $cardId" }
+        val date = anchor.statementDate
+        require(card.billingConfig().isStatementDate(date)) { "${card.bank} has no statement on $date" }
+        require(!date.isAfter(LocalDate.now(clock))) { "the statement of $date doesn't exist yet" }
+        ledger.upsertAnchor(anchor.toEntity(cardId))
+    }
 
     fun observeEntries(cardId: Long): Flow<List<LedgerEntryEntity>> = ledger.observeEntries(cardId)
 
@@ -90,8 +100,8 @@ class CardRepository(private val db: AppDatabase, private val clock: Clock = Clo
         anchor: StatementAnchorEntity?,
     ): CardOverview {
         val today = LocalDate.now(clock)
-        // On the statement day itself the new statement isn't final yet, so there's nothing to compute from
-        if (anchor == null || !today.isAfter(anchor.statementDate)) return CardOverview(card, null, null, null)
+        // A statement from the future is only possible if the phone's date was moved back after saving it
+        if (anchor == null || today.isBefore(anchor.statementDate)) return CardOverview(card, null, null, null)
 
         val engineEntries = entries.map { it.toEngine() }
         val summary = cardSummary(
