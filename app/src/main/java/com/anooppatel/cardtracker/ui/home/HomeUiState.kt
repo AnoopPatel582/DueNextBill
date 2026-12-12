@@ -67,7 +67,7 @@ private fun bannerOf(overviews: List<CardOverview>, today: LocalDate): Banner? {
         )
     }
 
-    val next = known.filter { it.nextBill.closing > Paise.ZERO }.minByOrNull { it.nextBill.cycle.dueDate }
+    val next = known.filter { it.nextBill.closing >= Paise.ONE_RUPEE }.minByOrNull { it.nextBill.cycle.dueDate }
     val detail = if (next == null) {
         "No new spends to bill yet"
     } else {
@@ -112,7 +112,7 @@ private fun tileOf(overview: CardOverview, today: LocalDate): CardTile {
 
 private fun chipOf(bill: BillStatus): Chip? = when (bill.status) {
     PaymentStatus.OPEN -> null
-    PaymentStatus.PAID -> Chip(if (bill.amountDue > Paise.ZERO) "Paid" else "Nothing due", Tone.GOOD)
+    PaymentStatus.PAID -> Chip(if (bill.amountDue >= Paise.ONE_RUPEE) "Paid" else "Nothing due", Tone.GOOD)
     PaymentStatus.OVERDUE -> Chip("Past due date", Tone.ATTENTION)
     PaymentStatus.UNPAID, PaymentStatus.PARTIALLY_PAID -> Chip(
         text = when (bill.daysToDue) {
@@ -134,7 +134,7 @@ private fun notesOf(summary: CardSummary, overview: CardOverview, today: LocalDa
     // The bank carries an unpaid bill into the next one, so the two amounts overlap. Say so.
     if (last.remaining > Paise.ZERO) add("Next bill includes ${last.remaining.formatInr()} still unpaid.")
     if (next.emi > Paise.ZERO) add("Includes EMI ${next.emi.formatInr()}.")
-    if (next.closing < Paise.ZERO) add("You've paid more than you owe. The bank will adjust it.")
+    if (next.closing <= -Paise.ONE_RUPEE) add("You've paid more than you owe. The bank will adjust it.")
 
     val mayMove = overview.amountThatMayMove ?: Paise.ZERO
     if (mayMove > Paise.ZERO) add("${mayMove.formatInr()} may move to the bill after this one.")

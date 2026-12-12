@@ -36,6 +36,9 @@ fun cycleFor(date: LocalDate, config: BillingConfig): Cycle {
     )
 }
 
+/** Whether a card with this [BillingConfig] gets a statement on [date]. */
+fun BillingConfig.isStatementDate(date: LocalDate): Boolean = cycleFor(date, this).statementDate == date
+
 /** The statement date in the month of [anyDayInMonth]. Day 31 becomes 30 in April and 28 or 29 in February. */
 private fun statementDateIn(anyDayInMonth: LocalDate, statementDay: Int): LocalDate =
     anyDayInMonth.withDayOfMonth(minOf(statementDay, anyDayInMonth.lengthOfMonth()))

@@ -138,9 +138,30 @@ class BillStatusTest {
     }
 
     @Test
-    fun `a summary needs today to be after the anchor`() {
+    fun `less than a rupee left is a rounding difference, not a debt`() {
+        // The real 8 Nov 2026 SBI bill said 2957.00; we had calculated 2957.20
+        val entries = listOf(payment(rs(2957), day(10, 15)))
+
+        val status = paymentStatus(octBill, rs(2957, 20), entries, today = day(10, 31))
+        status.status shouldBe PaymentStatus.PAID
+        status.remaining shouldBe Paise.ZERO
+
+        paymentStatus(octBill, rs(2958), entries, today = day(10, 31)).status shouldBe PaymentStatus.OVERDUE
+    }
+
+    @Test
+    fun `an official total counts from the statement day itself`() {
+        val summary = cardSummary(StatementAnchor(day(10, 8), rs(500)), sbi, emptyList(), emptyList(), today = day(10, 8))
+
+        summary.lastStatement.status shouldBe PaymentStatus.UNPAID
+        summary.lastStatement.daysToDue shouldBe 20
+        summary.nextBillSoFar.cycle.statementDate shouldBe day(11, 8)
+    }
+
+    @Test
+    fun `a summary can't start from a future statement`() {
         shouldThrow<IllegalArgumentException> {
-            cardSummary(StatementAnchor(day(10, 8), rs(500)), sbi, emptyList(), emptyList(), today = day(10, 8))
+            cardSummary(StatementAnchor(day(10, 8), rs(500)), sbi, emptyList(), emptyList(), today = day(10, 7))
         }
     }
 

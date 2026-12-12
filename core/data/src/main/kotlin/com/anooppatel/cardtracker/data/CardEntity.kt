@@ -21,6 +21,7 @@ data class CardEntity(
 ) {
     init {
         require(last4.length == 4 && last4.all { it.isDigit() }) { "last4 must be exactly 4 digits" }
+        billingConfig() // throws if the statement day or due days are impossible, so such a card is never saved
     }
 
     /** The engine's view of this card's billing dates. */
