@@ -1,0 +1,25 @@
+package com.anooppatel.cardtracker.ui.home
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.anooppatel.cardtracker.data.CardRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import java.time.Clock
+import java.time.LocalDate
+import javax.inject.Inject
+
+@HiltViewModel
+class HomeViewModel @Inject constructor(repository: CardRepository, clock: Clock) : ViewModel() {
+
+    /**
+     * Null while the database is opening. Watching stops 5 seconds after the app leaves the screen and
+     * starts again when you come back, which also recalculates everything for the new "today".
+     */
+    val state: StateFlow<HomeUiState?> = repository.observeAllOverviews()
+        .map { homeUiState(it, LocalDate.now(clock)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialValue = null)
+}

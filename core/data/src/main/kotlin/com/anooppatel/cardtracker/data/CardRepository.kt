@@ -30,6 +30,8 @@ data class CardOverview(
     val amountThatMayMove: Paise?,
     /** The reminder for the last statement today, if any. */
     val reminder: Reminder?,
+    /** True when the last bill is our own calculation, because you haven't entered that statement's total yet. */
+    val lastBillIsEstimate: Boolean = false,
 )
 
 /**
@@ -104,6 +106,7 @@ class CardRepository(private val db: AppDatabase, private val clock: Clock = Clo
             summary = summary,
             amountThatMayMove = amountThatMayMove(summary.nextBillSoFar.cycle, engineEntries),
             reminder = reminderFor(summary.lastStatement),
+            lastBillIsEstimate = summary.lastStatement.cycle.statementDate != anchor.statementDate,
         )
     }
 }

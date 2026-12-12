@@ -158,4 +158,15 @@ class CardRepositoryTest {
         }
         collector.cancel()
     }
+    @Test
+    fun `a bill generated after your last entered statement is marked as an estimate`() = runTest {
+        val before = repositoryOn(day(11, 8))
+        val id = before.addCard(sbi)
+        before.saveStatement(id, StatementAnchor(day(10, 8), rs(3595)))
+
+        before.observeOverview(id).first()!!.lastBillIsEstimate shouldBe false // the 8 Oct bill, as entered
+
+        val after = repositoryOn(day(11, 9)) // the 8 Nov bill now exists, but its total isn't entered
+        after.observeOverview(id).first()!!.lastBillIsEstimate shouldBe true
+    }
 }
