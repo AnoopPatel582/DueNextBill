@@ -10,6 +10,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
+import java.time.Clock
 
 /**
  * Tells Hilt how to make the things :core:data can't annotate itself.
@@ -25,5 +26,9 @@ object DataModule {
 
     @Provides
     @Singleton
-    fun cardRepository(database: AppDatabase): CardRepository = CardRepository(database)
+    fun cardRepository(database: AppDatabase, clock: Clock): CardRepository = CardRepository(database, clock)
+
+    /** The one source of "today", so the repository and the screens always agree on the date. */
+    @Provides
+    fun clock(): Clock = Clock.systemDefaultZone()
 }
