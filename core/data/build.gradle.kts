@@ -39,7 +39,8 @@ dependencies {
     // `api`: whoever uses :core:data also sees the engine types it returns.
     api(project(":core:engine"))
 
-    implementation(libs.androidx.room.runtime)
+    // `api`: AppDatabase extends RoomDatabase, so anyone who sees AppDatabase needs Room too
+    api(libs.androidx.room.runtime)
     ksp(libs.androidx.room.compiler)
     // Encrypts the whole database file. Native code, so it only runs on a phone, not in Robolectric.
     implementation(libs.sqlcipher.android)

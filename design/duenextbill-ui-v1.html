@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DueNextBill UI v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #eef2f1;
+    --surface: #ffffff;
+    --surface-2: #f5f8f7;
+    --ink: #17201e;
+    --ink-2: #4b5855;
+    --ink-3: #7c8986;
+    --line: #e1e8e6;
+    --brand: #0f766e;
+    --brand-soft: #ddf1ee;
+    --ok: #15803d;
+    --ok-soft: #e3f4e8;
+    --info: #1d4ed8;
+    --info-soft: #e5edfd;
+    --warn: #a16207;
+    --warn-soft: #fbf1d9;
+    --sbi: #1e3a8a;
+    --icici: #9a3412;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  header.page {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 40px 16px 8px;
+  }
+  header.page h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -0.02em; }
+  header.page p { margin: 0; color: var(--ink-2); max-width: 760px; line-height: 1.5; }
+  .principles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .principles span {
+    font-size: 12px; padding: 5px 10px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--line); color: var(--ink-2);
+  }
+  .grid {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 24px 16px 56px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(312px, 1fr));
+    gap: 32px 24px;
+    justify-items: center;
+  }
+  figure { margin: 0; width: 312px; }
+  figcaption { margin-top: 12px; font-size: 13px; color: var(--ink-2); line-height: 1.45; }
+  figcaption b { color: var(--ink); display: block; font-size: 14px; margin-bottom: 2px; }
+
+  /* Phone frame */
+  .phone {
+    width: 312px; height: 660px;
+    background: var(--surface);
+    border-radius: 36px;
+    border: 8px solid #1b1f1e;
+    box-shadow: 0 18px 40px rgba(16, 40, 36, 0.16);
+    overflow: hidden;
+    display: flex; flex-direction: column;
+    position: relative;
+  }
+  .status {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 20px 4px; font-size: 12px; font-weight: 600; color: var(--ink);
+  }
+  .status .icons { display: flex; gap: 5px; align-items: center; }
+  .status .icons i { display: inline-block; width: 14px; height: 9px; border-radius: 2px; background: var(--ink); opacity: .8; }
+  .status .icons i.b { width: 20px; }
+  .screen { flex: 1; overflow: hidden; display: flex; flex-direction: column; background: var(--surface-2); }
+  .topbar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 18px 12px; background: var(--surface-2);
+  }
+  .topbar h2 { margin: 0; font-size: 20px; letter-spacing: -0.01em; flex: 1; }
+  .topbar .back { font-size: 20px; color: var(--ink-2); }
+  .topbar .sub { font-size: 12px; color: var(--ink-3); font-weight: 500; }
+  .body { flex: 1; overflow: hidden; padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+
+  .card {
+    background: var(--surface); border-radius: 18px; padding: 14px;
+    border: 1px solid var(--line);
+  }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .muted { color: var(--ink-3); font-size: 12px; }
+  .label { font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+  .amount { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+  .amount small { font-size: 15px; font-weight: 600; }
+  .pill {
+    font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+  }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .pill.info { background: var(--info-soft); color: var(--info); }
+  .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  .pill.brand { background: var(--brand-soft); color: var(--brand); }
+  .bank {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .logo {
+    width: 34px; height: 34px; border-radius: 10px; color: #fff;
+    display: grid; place-items: center; font-size: 11px; font-weight: 700; letter-spacing: .02em;
+  }
+  .bank .name { font-weight: 600; font-size: 14px; }
+  .divider { height: 1px; background: var(--line); margin: 12px 0; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .split .k { font-size: 11px; color: var(--ink-3); margin-bottom: 3px; }
+  .split .v { font-size: 15px; font-weight: 600; }
+  .split .v.big { font-size: 18px; }
+  .note {
+    font-size: 11.5px; color: var(--ink-2); background: var(--surface-2);
+    border-radius: 10px; padding: 8px 10px; line-height: 1.4; margin-top: 10px;
+  }
+  .summary {
+    background: var(--brand); color: #fff; border: none;
+  }
+  .summary .label { color: rgba(255,255,255,.75); }
+  .summary .muted { color: rgba(255,255,255,.8); }
+  .fab {
+    position: absolute; right: 18px; bottom: 74px;
+    background: var(--brand); color: #fff; font-weight: 600; font-size: 14px;
+    padding: 13px 18px; border-radius: 16px; box-shadow: 0 8px 18px rgba(15,118,110,.35);
+  }
+  .nav {
+    display: flex; justify-content: space-around; padding: 8px 6px 12px;
+    background: var(--surface); border-top: 1px solid var(--line);
+  }
+  .nav div { text-align: center; font-size: 11px; color: var(--ink-3); font-weight: 500; }
+  .nav div .ic { display: block; margin: 0 auto 3px; width: 46px; height: 24px; border-radius: 12px; line-height: 24px; font-size: 14px; }
+  .nav div.on { color: var(--ink); font-weight: 600; }
+  .nav div.on .ic { background: var(--brand-soft); color: var(--brand); }
+
+  /* Breakdown */
+  .line { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; }
+  .line.sub { font-size: 12px; color: var(--ink-3); padding: 2px 0 2px 12px; }
+  .line.total { font-weight: 700; font-size: 15px; border-top: 1px dashed var(--line); margin-top: 6px; padding-top: 9px; }
+  .neg { color: var(--ok); }
+  .tx { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .tx:last-child { border-bottom: none; }
+  .tx .d { font-size: 11px; color: var(--ink-3); margin-top: 2px; }
+  .tag { font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px; margin-left: 6px; vertical-align: 1px; }
+
+  /* Forms */
+  .seg { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; }
+  .seg div { text-align: center; font-size: 12px; padding: 8px 0; border-radius: 9px; color: var(--ink-2); font-weight: 500; }
+  .seg div.on { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+  .field { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+  .field .k { font-size: 11px; color: var(--ink-3); }
+  .field .v { font-size: 15px; font-weight: 500; margin-top: 2px; }
+  .field.focus { border: 2px solid var(--brand); padding: 7px 11px; }
+  .field .v.huge { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+  .toggle { display: flex; justify-content: space-between; align-items: center; }
+  .switch { width: 38px; height: 22px; border-radius: 999px; background: #c9d3d1; position: relative; }
+  .switch::after { content: ""; position: absolute; width: 16px; height: 16px; top: 3px; left: 3px; border-radius: 50%; background: #fff; }
+  .btn { background: var(--brand); color: #fff; text-align: center; padding: 13px; border-radius: 14px; font-weight: 600; font-size: 14px; margin-top: auto; }
+  .btn.ghost { background: transparent; color: var(--brand); border: 1px solid var(--line); }
+
+  /* Onboarding */
+  .hero { text-align: center; padding: 18px 8px 6px; }
+  .hero .mark { width: 64px; height: 64px; border-radius: 20px; background: var(--brand); margin: 0 auto 14px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 22px; }
+  .hero h3 { margin: 0 0 6px; font-size: 20px; letter-spacing: -0.01em; }
+  .hero p { margin: 0; color: var(--ink-2); font-size: 13px; line-height: 1.5; }
+  .promise { display: flex; gap: 10px; align-items: flex-start; font-size: 12.5px; color: var(--ink-2); line-height: 1.45; padding: 7px 0; }
+  .promise .dot { flex: none; width: 24px; height: 24px; border-radius: 8px; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+  .promise b { color: var(--ink); }
+
+  /* Lock screen */
+  .lock { background: linear-gradient(180deg, #23413d 0%, #0f2522 100%); color: #fff; }
+  .lock .time { text-align: center; font-size: 64px; font-weight: 300; margin-top: 30px; letter-spacing: -0.02em; }
+  .lock .date { text-align: center; font-size: 14px; opacity: .85; margin-bottom: 26px; }
+  .notif { background: rgba(255,255,255,.94); color: var(--ink); border-radius: 18px; padding: 12px 14px; margin: 0 12px 10px; }
+  .notif .app { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink-3); margin-bottom: 4px; }
+  .notif .app i { width: 14px; height: 14px; border-radius: 4px; background: var(--brand); display: inline-block; }
+  .notif .t { font-weight: 600; font-size: 13.5px; margin-bottom: 2px; }
+  .notif .m { font-size: 12.5px; color: var(--ink-2); line-height: 1.4; }
+  .notif .acts { display: flex; gap: 16px; margin-top: 8px; font-size: 12px; font-weight: 600; color: var(--brand); }
+
+  footer { max-width: 1320px; margin: 0 auto; padding: 0 16px 40px; color: var(--ink-3); font-size: 12px; }
+</style>
+</head>
+<body>
+
+<header class="page">
+  <h1>DueNextBill · UI v1</h1>
+  <p>First look at the manual-entry app (M3). Numbers are the real engine outputs for the sample SBI and ICICI cards, as on Fri 6 Nov 2026. Card digits are masked.</p>
+  <div class="principles">
+    <span>Calm, never alarming</span><span>Honest about estimates</span><span>Plain language</span><span>On the user's side</span><span>No ads, no loans</span><span>Data stays on the phone</span>
+  </div>
+</header>
+
+<main class="grid">
+
+  <!-- 1. Welcome -->
+  <figure>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span class="icons"><i></i><i class="b"></i></span></div>
+      <div class="screen">
+        <div class="body" style="padding-top:14px">
+          <div class="hero">
+            <div class="mark">₹</div>
+            <h3>Know every card bill before it arrives</h3>
+            <p>Current bill, next bill so far, and a calm reminder before each due date.</p>
+          </div>
+          <div class="card">
+            <div class="promise"><span class="dot">1</span><span><b>Stays on this phone.</b> No account, no server, no internet.</span></div>
+            <div class="promise"><span class="dot">2</span><span><b>Only the last 4 digits.</b> Never your card number, CVV or OTP.</span></div>
+            <div class="promise"><span class="dot">3</span><span><b>Encrypted.</b> Your data is locked with a key only this phone holds.</span></div>
+          </div>
+          <div class="btn">Add your first card</div>
+          <div class="muted" style="text-align:center">Takes about a minute. You'll need your last statement.</div>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>1 · Welcome</b>Sets expectations and the privacy promise before asking for anything.</figcaption>
+  </figure>
+
+  <!-- 2. Home -->
+  <figure>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span class="icons"><i></i><i class="b"></i></span></div>
+      <div class="screen">
+        <div class="topbar"><h2>Your cards</h2><span class="sub">Fri, 6 Nov</span></div>
+        <div class="body">
+          <div class="card summary">
+            <div class="label">Nothing due right now</div>
+            <div class="amount" style="margin:2px 0">₹0</div>
+            <div class="muted">Next due: SBI, 28 Nov · about ₹2,957 so far</div>
+          </div>
+
+          <div class="card">
+            <div class="row">
+              <div class="bank"><div class="logo" style="background:var(--sbi)">SBI</div><div><div class="name">SBI Card</div><div class="muted">•• 1111</div></div></div>
+              <span class="pill ok">Paid</span>
+            </div>
+            <div class="divider"></div>
+            <div class="split">
+              <div><div class="k">Next bill so far</div><div class="v big">₹2,957.20</div></div>
+              <div><div class="k">Statement · Due</div><div class="v">8 Nov · 28 Nov</div></div>
+            </div>
+            <div class="note">Includes EMI ₹264.59. Final on 8 Nov, in 2 days.</div>
+          </div>
+
+          <div class="card">
+            <div class="row">
+              <div class="bank"><div class="logo" style="background:var(--icici)">ICICI</div><div><div class="name">ICICI Card</div><div class="muted">•• 2222</div></div></div>
+              <span class="pill ok">Paid</span>
+            </div>
+            <div class="divider"></div>
+            <div class="split">
+              <div><div class="k">Next bill so far</div><div class="v big">₹1,245.50</div></div>
+              <div><div class="k">Statement · Due</div><div class="v">16 Nov · 4 Dec</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="fab">＋ Add</div>
+        <div class="nav">
+          <div class="on"><span class="ic">▣</span>Cards</div>
+          <div><span class="ic">≡</span>Activity</div>
+          <div><span class="ic">⚙</span>Settings</div>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>2 · Home</b>One glance answers "do I owe anything now?" and "what's coming next?". Paid bills say so plainly.</figcaption>
+  </figure>
+
+  <!-- 3. Card detail -->
+  <figure>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span class="icons"><i></i><i class="b"></i></span></div>
+      <div class="screen">
+        <div class="topbar"><span class="back">←</span><h2>SBI Card</h2><span class="sub">•• 1111</span></div>
+        <div class="body">
+          <div class="card">
+            <div class="row"><span class="label">Next bill so far</span><span class="pill info">Estimate</span></div>
+            <div class="amount" style="margin:4px 0 2px">₹2,957<small>.20</small></div>
+            <div class="muted">Statement 8 Nov · Due 28 Nov</div>
+            <div class="divider"></div>
+            <div class="line"><span>Unpaid from last bill</span><span>₹0.00</span></div>
+            <div class="line"><span>Spends</span><span>₹2,692.61</span></div>
+            <div class="line"><span>EMI · 1 of 12</span><span>₹264.59</span></div>
+            <div class="line sub"><span>₹196.40 principal · ₹57.79 interest · ₹10.40 GST</span></div>
+            <div class="line"><span>Refunds</span><span class="neg">− ₹0.00</span></div>
+            <div class="line total"><span>Estimated bill</span><span>₹2,957.20</span></div>
+          </div>
+          <div class="card">
+            <div class="row"><span class="label">This cycle · 9 Oct – 8 Nov</span><span class="muted">See all</span></div>
+            <div class="tx"><div>Amazon<span class="tag" style="background:var(--brand-soft);color:var(--brand)">EMI</span><div class="d">10 Oct · converted to EMI</div></div><div>₹2,549.39</div></div>
+            <div class="tx"><div>Swiggy<div class="d">20 Oct</div></div><div>₹2,692.61</div></div>
+            <div class="tx"><div>Bill payment<div class="d">10 Oct · for 8 Oct bill</div></div><div class="neg">₹3,595.00</div></div>
+          </div>
+          <div class="card">
+            <div class="row"><div><div class="label">Last bill · 8 Oct</div><div style="font-weight:600;margin-top:3px">₹3,595.00</div></div><span class="pill ok">Paid on 10 Oct</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>3 · Card detail</b>Shows exactly how the estimate adds up, the same way the bank's statement does. The EMI is split so nothing is hidden.</figcaption>
+  </figure>
+
+  <!-- 4. Add entry -->
+  <figure>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span class="icons"><i></i><i class="b"></i></span></div>
+      <div class="screen">
+        <div class="topbar"><span class="back">✕</span><h2>Add entry</h2></div>
+        <div class="body">
+          <div class="seg"><div class="on">Spend</div><div>Payment</div><div>Refund</div><div>Fee</div></div>
+          <div class="field focus"><div class="k">Amount</div><div class="v huge">₹ 450</div></div>
+          <div class="split">
+            <div class="field"><div class="k">Card</div><div class="v">SBI •• 1111</div></div>
+            <div class="field"><div class="k">Date</div><div class="v">7 Nov</div></div>
+          </div>
+          <div class="field"><div class="k">Note (optional)</div><div class="v" style="color:var(--ink-3)">e.g. Swiggy</div></div>
+          <div class="field toggle"><div><div class="v" style="font-size:14px">Converted to EMI</div><div class="k">Bank turned this spend into monthly EMIs</div></div><div class="switch"></div></div>
+          <div class="card" style="background:var(--warn-soft);border-color:transparent">
+            <div style="font-size:12.5px;line-height:1.45;color:var(--ink)"><b>Goes on your 8 Nov bill, due 28 Nov.</b><br><span style="color:var(--ink-2)">It's close to the statement date, so if the merchant settles late it may move to the 8 Dec bill.</span></div>
+          </div>
+          <div class="btn">Save</div>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>4 · Add entry</b>Tells you which bill an entry lands on before you save, and is honest when a spend near the cutoff might move.</figcaption>
+  </figure>
+
+  <!-- 5. Enter statement -->
+  <figure>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span class="icons"><i></i><i class="b"></i></span></div>
+      <div class="screen">
+        <div class="topbar"><span class="back">✕</span><h2>Statement total</h2></div>
+        <div class="body">
+          <div class="muted" style="font-size:13px;line-height:1.5;color:var(--ink-2)">Copy the <b style="color:var(--ink)">Total Amount Due</b> from your bank's statement or SMS. We count everything after it.</div>
+          <div class="field"><div class="k">Card</div><div class="v">SBI •• 1111</div></div>
+          <div class="field"><div class="k">Statement date</div><div class="v">8 Nov 2026</div></div>
+          <div class="field focus"><div class="k">Total amount due</div><div class="v huge">₹ 2,957.20</div></div>
+          <div class="card" style="background:var(--ok-soft);border-color:transparent">
+            <div style="font-size:12.5px;line-height:1.45"><b style="color:var(--ok)">Matches our estimate exactly.</b><br><span style="color:var(--ink-2)">We predicted ₹2,957.20 for this bill.</span></div>
+          </div>
+          <div class="muted" style="line-height:1.45">If the numbers differ, the bank's total always wins and we'll show what we missed.</div>
+          <div class="btn">Save statement</div>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>5 · Statement total</b>The real statement is the starting point. Comparing it with our estimate is how the app earns trust.</figcaption>
+  </figure>
+
+  <!-- 6. Reminder -->
+  <figure>
+    <div class="phone">
+      <div class="status lock" style="background:#23413d"><span>9:41</span><span class="icons"><i style="background:#fff"></i><i class="b" style="background:#fff"></i></span></div>
+      <div class="screen lock">
+        <div class="time">9:41</div>
+        <div class="date">Monday, 9 November</div>
+        <div class="notif">
+          <div class="app"><i></i>DueNextBill · now</div>
+          <div class="t">SBI bill is ready: ₹2,957.20</div>
+          <div class="m">Due on 28 Nov, 19 days from now.</div>
+          <div class="acts"><span>View bill</span><span>Mark as paid</span></div>
+        </div>
+        <div class="notif">
+          <div class="app"><i></i>DueNextBill · 25 Nov</div>
+          <div class="t">SBI bill due in 3 days</div>
+          <div class="m">₹2,957.20 left to pay by 28 Nov.</div>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>6 · Reminders</b>Facts and dates, no red alarms or "URGENT!". Reminders stop as soon as the bill is paid.</figcaption>
+  </figure>
+
+</main>
+
+<footer>DueNextBill · design draft v1 · 6 Nov 2026 · Not final: colours, icons and wording will change during M3.</footer>
+</body>
+</html>
