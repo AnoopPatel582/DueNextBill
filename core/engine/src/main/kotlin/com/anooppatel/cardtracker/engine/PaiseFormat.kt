@@ -17,6 +17,19 @@ fun Paise.formatInr(): String {
     return "$sign₹${groupIndian(rupees.toString())}.${paise.toString().padStart(2, '0')}"
 }
 
+/**
+ * Reads an amount someone typed or copied: "2957", "2,957.20" and "₹ 2,957.2" all work.
+ * Null if it isn't an amount, so the form can say so instead of guessing.
+ */
+fun parseInr(text: String): Paise? {
+    val match = AMOUNT.matchEntire(text.filterNot { it == '₹' || it == ',' || it.isWhitespace() }) ?: return null
+    val (rupees, paise) = match.destructured
+    return Paise.ofRupees(rupees.toLong(), paise.padEnd(2, '0').toInt())
+}
+
+// Up to 9 digits of rupees (under 100 crore) and at most 2 of paise
+private val AMOUNT = Regex("""([0-9]{1,9})(?:\.([0-9]{0,2}))?""")
+
 /** "10000000" -> "1,00,00,000": the last 3 digits, then groups of 2 from the right. */
 private fun groupIndian(digits: String): String {
     if (digits.length <= 3) return digits

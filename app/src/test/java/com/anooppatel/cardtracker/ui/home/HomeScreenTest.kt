@@ -3,7 +3,9 @@ package com.anooppatel.cardtracker.ui.home
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.anooppatel.cardtracker.ui.theme.DueNextBillTheme
+import io.kotest.matchers.shouldBe
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,7 +19,9 @@ class HomeScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun show(state: HomeUiState?) = compose.setContent { DueNextBillTheme { HomeScreen(state) } }
+    private var addCardTaps = 0
+
+    private fun show(state: HomeUiState?) = compose.setContent { DueNextBillTheme { HomeScreen(state, onAddCard = { addCardTaps++ }) } }
 
     @Test
     fun `shows nothing while the database is opening`() {
@@ -27,10 +31,12 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `says so when there are no cards`() {
+    fun `without cards it welcomes you and offers to add one`() {
         show(HomeUiState("Sun, 25 Oct", banner = null, cards = emptyList()))
 
-        compose.onNodeWithText("No cards yet").assertIsDisplayed()
+        compose.onNodeWithText("Know every card bill before it arrives").assertIsDisplayed()
+        compose.onNodeWithText("Add your first card").performClick()
+        addCardTaps shouldBe 1
     }
 
     @Test
@@ -61,6 +67,7 @@ class HomeScreenTest {
             "Due 28 Oct",
             "₹4,045.00",
             "Next bill includes ₹3,595.00 still unpaid.",
+            "Add another card",
         ).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
     }
 }

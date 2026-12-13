@@ -71,4 +71,25 @@ class PaiseTest {
     fun `formats the most negative Long without overflowing`() {
         Paise(Long.MIN_VALUE).formatInr() shouldBe "-₹92,23,37,20,36,85,47,758.08"
     }
+
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '|',
+        value = [
+            "2957       | 295700",
+            "2957.2     | 295720",
+            "2,957.20   | 295720",
+            "₹ 1,00,000 | 10000000",
+            "0          | 0",
+            "5.         | 500",
+        ],
+    )
+    fun `reads an amount the way people type it`(text: String, paise: Long) {
+        parseInr(text) shouldBe Paise(paise)
+    }
+
+    @Test
+    fun `anything else is not an amount`() {
+        listOf("", " ", "abc", "-5", "1.234", "1.2.3", ".50", "12345678901").forEach { parseInr(it) shouldBe null }
+    }
 }
