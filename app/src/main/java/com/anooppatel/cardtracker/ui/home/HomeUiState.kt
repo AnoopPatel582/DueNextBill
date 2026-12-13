@@ -7,6 +7,7 @@ import com.anooppatel.cardtracker.engine.CardSummary
 import com.anooppatel.cardtracker.engine.Paise
 import com.anooppatel.cardtracker.engine.PaymentStatus
 import com.anooppatel.cardtracker.engine.formatInr
+import com.anooppatel.cardtracker.ui.DAY
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -165,5 +166,4 @@ private val CardOverview.lastBill get() = summary!!.lastStatement
 private val CardOverview.nextBill get() = summary!!.nextBillSoFar
 
 private const val SOON_DAYS = 3L
-private val DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 private val DAY_WITH_WEEKDAY = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)

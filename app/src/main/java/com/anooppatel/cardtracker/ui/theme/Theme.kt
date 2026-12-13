@@ -20,6 +20,8 @@ private val ColorScheme = lightColorScheme(
     onSurfaceVariant = Ink2,
     outline = Ink3,
     outlineVariant = Line,
+    error = Warn, // form hints are amber: something to fix, not an alarm
+    onError = Color.White,
 )
 
 /**

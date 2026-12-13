@@ -70,4 +70,13 @@ class BillingCycleTest {
         shouldThrow<IllegalArgumentException> { BillingConfig(statementDay = 8, dueOffsetDays = 0) }
         shouldThrow<IllegalArgumentException> { BillingConfig(statementDay = 8, dueOffsetDays = -1) }
     }
+
+    @Test
+    fun `the last billed cycle moves on the day after the statement`() {
+        val sbi = BillingConfig(statementDay = 8, dueOffsetDays = 20)
+
+        lastBilledCycle(LocalDate.of(2026, 12, 8), sbi).statementDate shouldBe LocalDate.of(2026, 11, 8)
+        lastBilledCycle(LocalDate.of(2026, 12, 9), sbi).statementDate shouldBe LocalDate.of(2026, 12, 8)
+        lastBilledCycle(LocalDate.of(2027, 1, 3), sbi).dueDate shouldBe LocalDate.of(2026, 12, 28)
+    }
 }

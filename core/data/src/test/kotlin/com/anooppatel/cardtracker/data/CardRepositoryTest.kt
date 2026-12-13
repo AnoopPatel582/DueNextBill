@@ -188,4 +188,32 @@ class CardRepositoryTest {
         val after = repositoryOn(day(11, 9)) // the 8 Nov bill now exists, but its total isn't entered
         after.observeOverview(id).first()!!.lastBillIsEstimate shouldBe true
     }
+
+    @Test
+    fun `a card and its first statement are saved together`() = runTest {
+        val repo = repositoryOn(day(12, 13))
+
+        val id = repo.addCard(sbi, StatementAnchor(day(12, 8), rs(1200)))
+
+        repo.observeOverview(id).first()!!.summary!!.lastStatement.remaining shouldBe rs(1200)
+    }
+
+    @Test
+    fun `if the first statement is rejected, the card isn't saved either`() = runTest {
+        val repo = repositoryOn(day(12, 13))
+
+        shouldThrow<IllegalArgumentException> { repo.addCard(sbi, StatementAnchor(day(12, 9), rs(1200))) }
+
+        repo.observeAllOverviews().first().shouldBeEmpty()
+    }
+
+    @Test
+    fun `knows a card it already has, whatever the capitals`() = runTest {
+        val repo = repositoryOn(day(12, 13))
+        repo.addCard(sbi)
+
+        repo.hasCard("sbi", "1111") shouldBe true
+        repo.hasCard("SBI", "2222") shouldBe false
+        repo.hasCard("ICICI", "1111") shouldBe false
+    }
 }

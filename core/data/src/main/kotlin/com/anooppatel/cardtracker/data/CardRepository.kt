@@ -1,5 +1,6 @@
 package com.anooppatel.cardtracker.data
 
+import androidx.room.withTransaction
 import com.anooppatel.cardtracker.engine.CardSummary
 import com.anooppatel.cardtracker.engine.EmiInstallment
 import com.anooppatel.cardtracker.engine.LedgerEntry
@@ -46,7 +47,17 @@ class CardRepository(private val db: AppDatabase, private val clock: Clock = Clo
     private val cards = db.cardDao()
     private val ledger = db.ledgerDao()
 
-    suspend fun addCard(card: CardEntity): Long = cards.insert(card)
+    /**
+     * Adds a card, with its first statement total if you have it. It's one transaction: if the statement
+     * is rejected, the card isn't saved either, so you never get half a card.
+     */
+    suspend fun addCard(card: CardEntity, firstStatement: StatementAnchor? = null): Long = db.withTransaction {
+        val id = cards.insert(card)
+        if (firstStatement != null) saveStatement(id, firstStatement)
+        id
+    }
+
+    suspend fun hasCard(bank: String, last4: String): Boolean = cards.exists(bank, last4)
 
     suspend fun addEntry(cardId: Long, entry: LedgerEntry, description: String = ""): Long =
         ledger.insertEntry(entry.toEntity(cardId, description))

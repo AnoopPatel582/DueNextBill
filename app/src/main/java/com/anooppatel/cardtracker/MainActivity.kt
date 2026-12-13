@@ -6,7 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.anooppatel.cardtracker.ui.home.HomeScreen
+import com.anooppatel.cardtracker.ui.AppNavigation
 import com.anooppatel.cardtracker.ui.theme.DueNextBillTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
         val bars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent {
-            DueNextBillTheme { HomeScreen() }
+            DueNextBillTheme { AppNavigation() }
         }
     }
 }
