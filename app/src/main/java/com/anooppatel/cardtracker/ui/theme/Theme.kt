@@ -20,6 +20,13 @@ private val ColorScheme = lightColorScheme(
     onSurfaceVariant = Ink2,
     outline = Ink3,
     outlineVariant = Line,
+    // Dialogs, menus and the calendar use these. Material's defaults are lavender, which isn't our palette.
+    surfaceContainerLowest = Surface,
+    surfaceContainerLow = Surface2,
+    surfaceContainer = Surface2,
+    surfaceContainerHigh = Surface,
+    surfaceContainerHighest = Line,
+    inversePrimary = BrandSoft, // the Undo button on the dark snackbar
     error = Warn, // form hints are amber: something to fix, not an alarm
     onError = Color.White,
 )

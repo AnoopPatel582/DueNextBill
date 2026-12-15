@@ -216,4 +216,28 @@ class CardRepositoryTest {
         repo.hasCard("SBI", "2222") shouldBe false
         repo.hasCard("ICICI", "1111") shouldBe false
     }
+
+    @Test
+    fun `an entry can be removed by its id, and the bill follows`() = runTest {
+        val repo = repositoryOn(day(12, 13))
+        val id = repo.addCard(sbi, StatementAnchor(day(12, 8), rs(0)))
+        val entryId = repo.addEntry(id, spend(rs(450), day(12, 10)))
+        repo.observeOverview(id).first()!!.summary!!.nextBillSoFar.closing shouldBe rs(450)
+
+        repo.deleteEntry(entryId)
+        repo.deleteEntry(entryId) // a second time does nothing
+
+        repo.observeOverview(id).first()!!.summary!!.nextBillSoFar.closing shouldBe rs(0)
+    }
+
+    @Test
+    fun `the overview says which statement you entered last`() = runTest {
+        val repo = repositoryOn(day(12, 13))
+        val id = repo.addCard(sbi)
+        repo.observeOverview(id).first()!!.anchorDate.shouldBeNull()
+
+        repo.saveStatement(id, StatementAnchor(day(11, 8), rs(2957)))
+
+        repo.observeOverview(id).first()!!.anchorDate shouldBe day(11, 8)
+    }
 }

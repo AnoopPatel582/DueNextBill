@@ -11,15 +11,12 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,8 +25,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -37,6 +32,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.anooppatel.cardtracker.R
 import com.anooppatel.cardtracker.engine.Cycle
 import com.anooppatel.cardtracker.ui.DAY
+import com.anooppatel.cardtracker.ui.FormField
 import com.anooppatel.cardtracker.ui.theme.DueNextBillTheme
 import java.time.LocalDate
 
@@ -144,42 +140,6 @@ private fun BankPicker(form: AddCardForm, error: String?, onEdit: (AddCardForm) 
             Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
     }
-}
-
-@Composable
-private fun FormField(
-    label: String,
-    value: String,
-    onChange: (String) -> Unit,
-    error: String?,
-    help: String? = null,
-    keyboard: KeyboardType = KeyboardType.Number,
-    prefix: String? = null,
-    last: Boolean = false,
-) {
-    val below = error ?: help
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(label) },
-        prefix = prefix?.let { { Text(it) } },
-        supportingText = below?.let { { Text(it) } },
-        isError = error != null,
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.Words,
-            keyboardType = keyboard,
-            imeAction = if (last) ImeAction.Done else ImeAction.Next,
-        ),
-        shape = RoundedCornerShape(12.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surface,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-            errorContainerColor = MaterialTheme.colorScheme.surface,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-        ),
-    )
 }
 
 /** Repeats the dates in words: a wrong statement day is easy to spot here, and hard to spot later. */

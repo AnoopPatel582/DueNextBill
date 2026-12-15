@@ -34,6 +34,8 @@ data class CardOverview(
     val reminder: Reminder?,
     /** True when the last bill is our own calculation, because you haven't entered that statement's total yet. */
     val lastBillIsEstimate: Boolean = false,
+    /** The date of the last statement total you entered. Entries on or before it are already in that total. */
+    val anchorDate: LocalDate? = null,
 )
 
 /**
@@ -63,6 +65,9 @@ class CardRepository(private val db: AppDatabase, private val clock: Clock = Clo
         ledger.insertEntry(entry.toEntity(cardId, description))
 
     suspend fun deleteEntry(entry: LedgerEntryEntity) = ledger.deleteEntry(entry)
+
+    /** Removes an entry by the id [addEntry] returned. Does nothing if it's already gone. */
+    suspend fun deleteEntry(id: Long) = ledger.deleteEntryById(id)
 
     suspend fun addInstallments(cardId: Long, installments: List<EmiInstallment>) =
         ledger.insertInstallments(installments.map { it.toEntity(cardId) })
@@ -112,7 +117,8 @@ class CardRepository(private val db: AppDatabase, private val clock: Clock = Clo
     ): CardOverview {
         val today = LocalDate.now(clock)
         // A statement from the future is only possible if the phone's date was moved back after saving it
-        if (anchor == null || today.isBefore(anchor.statementDate)) return CardOverview(card, null, null, null)
+        if (anchor == null) return CardOverview(card, null, null, null)
+        if (today.isBefore(anchor.statementDate)) return CardOverview(card, null, null, null, anchorDate = anchor.statementDate)
 
         val engineEntries = entries.map { it.toEngine() }
         val summary = cardSummary(
@@ -128,6 +134,7 @@ class CardRepository(private val db: AppDatabase, private val clock: Clock = Clo
             amountThatMayMove = amountThatMayMove(summary.nextBillSoFar.cycle, engineEntries),
             reminder = reminderFor(summary.lastStatement),
             lastBillIsEstimate = summary.lastStatement.cycle.statementDate != anchor.statementDate,
+            anchorDate = anchor.statementDate,
         )
     }
 }
