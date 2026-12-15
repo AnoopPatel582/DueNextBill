@@ -17,6 +17,9 @@ interface LedgerDao {
     @Delete
     suspend fun deleteEntry(entry: LedgerEntryEntity)
 
+    @Query("DELETE FROM ledger_entries WHERE id = :id")
+    suspend fun deleteEntryById(id: Long)
+
     /** A card's entries, oldest first. */
     @Query("SELECT * FROM ledger_entries WHERE card_id = :cardId ORDER BY date, id")
     fun observeEntries(cardId: Long): Flow<List<LedgerEntryEntity>>

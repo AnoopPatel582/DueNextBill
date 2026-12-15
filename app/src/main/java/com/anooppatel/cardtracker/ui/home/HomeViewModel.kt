@@ -8,12 +8,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
 import javax.inject.Inject
 
 @HiltViewModel
-class HomeViewModel @Inject constructor(repository: CardRepository, clock: Clock) : ViewModel() {
+class HomeViewModel @Inject constructor(private val repository: CardRepository, clock: Clock) : ViewModel() {
 
     /**
      * Null while the database is opening. Watching stops 5 seconds after the app leaves the screen and
@@ -22,4 +23,9 @@ class HomeViewModel @Inject constructor(repository: CardRepository, clock: Clock
     val state: StateFlow<HomeUiState?> = repository.observeAllOverviews()
         .map { homeUiState(it, LocalDate.now(clock)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialValue = null)
+
+    /** Takes back an entry you just added. The home screen updates by itself. */
+    fun undo(entryId: Long) {
+        viewModelScope.launch { repository.deleteEntry(entryId) }
+    }
 }

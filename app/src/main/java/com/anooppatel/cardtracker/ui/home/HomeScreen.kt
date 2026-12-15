@@ -14,24 +14,35 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anooppatel.cardtracker.R
+import com.anooppatel.cardtracker.ui.JustAdded
 import com.anooppatel.cardtracker.ui.theme.BrandDeep
 import com.anooppatel.cardtracker.ui.theme.BrandSoft
 import com.anooppatel.cardtracker.ui.theme.DueNextBillTheme
@@ -45,14 +56,48 @@ import com.anooppatel.cardtracker.ui.theme.WarnSoft
 
 /** Connects the screen to its ViewModel. The overload below only draws, so previews and tests can use it. */
 @Composable
-fun HomeScreen(onAddCard: () -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
+fun HomeScreen(
+    onAddCard: () -> Unit,
+    onAddEntry: () -> Unit,
+    justAdded: JustAdded?,
+    onJustAddedShown: () -> Unit,
+    viewModel: HomeViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    HomeScreen(state, onAddCard)
+    HomeScreen(state, onAddCard, onAddEntry, justAdded, viewModel::undo, onJustAddedShown)
 }
 
 @Composable
-fun HomeScreen(state: HomeUiState?, onAddCard: () -> Unit) {
-    Scaffold { innerPadding ->
+fun HomeScreen(
+    state: HomeUiState?,
+    onAddCard: () -> Unit,
+    onAddEntry: () -> Unit = {},
+    justAdded: JustAdded? = null,
+    onUndo: (entryId: Long) -> Unit = {},
+    onJustAddedShown: () -> Unit = {},
+) {
+    val snackbar = remember { SnackbarHostState() }
+    // Says what was just added, with a way to take it back. Shown once: then Home forgets it.
+    LaunchedEffect(justAdded) {
+        if (justAdded == null) return@LaunchedEffect
+        val result = snackbar.showSnackbar(justAdded.message, actionLabel = "Undo", duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) onUndo(justAdded.entryId)
+        onJustAddedShown()
+    }
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            if (!state?.cards.isNullOrEmpty()) {
+                ExtendedFloatingActionButton(
+                    onClick = onAddEntry,
+                    icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
+                    text = { Text("Add") },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                )
+            }
+        },
+    ) { innerPadding ->
         // The database opens in a blink, so a spinner would only flash. Stay blank until then.
         if (state == null) return@Scaffold
         if (state.cards.isEmpty()) {
@@ -62,7 +107,8 @@ fun HomeScreen(state: HomeUiState?, onAddCard: () -> Unit) {
 
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
+            // Room at the bottom, so the Add button never hides the last card
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { Header(state.today) }

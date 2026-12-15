@@ -1,0 +1,147 @@
+package com.anooppatel.cardtracker.ui.addentry
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.SavedStateHandle
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.anooppatel.cardtracker.data.AppDatabase
+import com.anooppatel.cardtracker.data.CardEntity
+import com.anooppatel.cardtracker.data.CardRepository
+import com.anooppatel.cardtracker.engine.EntryType
+import com.anooppatel.cardtracker.engine.Paise
+import com.anooppatel.cardtracker.engine.StatementAnchor
+import com.anooppatel.cardtracker.ui.JustAdded
+import com.anooppatel.cardtracker.ui.theme.DueNextBillTheme
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.Clock
+import java.time.LocalDate
+import java.time.ZoneId
+
+// The real screen, ViewModel and repository together, on a database in memory. "Today" is 13 Dec 2026.
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w393dp-h851dp")
+class AddEntryScreenTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val zone = ZoneId.of("Asia/Kolkata")
+    private val clock = Clock.fixed(LocalDate.of(2026, 12, 13).atStartOfDay(zone).toInstant(), zone)
+    private lateinit var db: AppDatabase
+    private lateinit var repository: CardRepository
+    private var sbiId = 0L
+    private var result: JustAdded? = null
+    private var closed = false
+
+    @Before
+    fun setUp() {
+        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repository = CardRepository(db, clock)
+        sbiId = addCard("SBI", "1111", statementDay = 8, dueDays = 20, statement = LocalDate.of(2026, 12, 8))
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    private fun addCard(bank: String, last4: String, statementDay: Int, dueDays: Int, statement: LocalDate) = runBlocking {
+        repository.addCard(
+            CardEntity(bank = bank, last4 = last4, nickname = "$bank Card", statementDay = statementDay, dueOffsetDays = dueDays),
+            StatementAnchor(statement, Paise.ofRupees(2957)),
+        )
+    }
+
+    private fun show() {
+        val viewModel = AddEntryViewModel(repository, clock, SavedStateHandle())
+        compose.setContent {
+            DueNextBillTheme { AddEntryScreen(onDone = { if (it == null) closed = true else result = it }, viewModel = viewModel) }
+        }
+        compose.waitUntil(5_000) {
+            compose.waitForIdle() // lets the main thread pick up the database's answer
+            runCatching { compose.onNodeWithText("Add entry").assertExists() }.isSuccess
+        }
+    }
+
+    private fun entries(cardId: Long) = runBlocking { repository.observeEntries(cardId).first() }
+
+    @Test
+    fun `a spend on your only card is saved, and Home is told what was added`() {
+        show()
+        compose.onNodeWithText("Amount").performTextInput("450")
+        compose.onNodeWithText("Note (optional)").performTextInput("Swiggy")
+        compose.onNodeWithText("Goes on your 8 Jan bill, due 28 Jan.").assertIsDisplayed()
+
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            result != null
+        }
+
+        result!!.message shouldBe "Spend of ₹450.00 added to SBI Card"
+        val saved = entries(sbiId).single()
+        saved.id shouldBe result!!.entryId
+        saved.type shouldBe EntryType.SPEND
+        saved.amountPaise shouldBe 45_000
+        saved.date shouldBe LocalDate.of(2026, 12, 13)
+        saved.description shouldBe "Swiggy"
+    }
+
+    @Test
+    fun `switching to Payment says which bill it pays`() {
+        show()
+
+        compose.onNodeWithText("Payment").performClick()
+
+        compose.onNodeWithText("Pays your 8 Dec bill, due 28 Dec.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `with two cards you must pick one`() {
+        val iciciId = addCard("ICICI", "2222", statementDay = 16, dueDays = 18, statement = LocalDate.of(2026, 11, 16))
+        show()
+        compose.onNodeWithText("Amount").performTextInput("300")
+
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Choose a card").assertIsDisplayed()
+
+        compose.onNodeWithText("ICICI •• 2222").performClick()
+        compose.onNodeWithText("Goes on your 16 Dec bill, due 3 Jan.").assertIsDisplayed()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            result != null
+        }
+
+        entries(iciciId).single().amountPaise shouldBe 30_000
+        entries(sbiId).shouldBeEmpty()
+    }
+
+    @Test
+    fun `closing saves nothing`() {
+        show()
+        compose.onNodeWithText("Amount").performTextInput("450")
+
+        compose.onNodeWithContentDescription("Close").performClick()
+
+        closed shouldBe true
+        entries(sbiId).shouldBeEmpty()
+    }
+}

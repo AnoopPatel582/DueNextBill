@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.anooppatel.cardtracker.ui.JustAdded
 import com.anooppatel.cardtracker.ui.theme.DueNextBillTheme
 import io.kotest.matchers.shouldBe
 import org.junit.Rule
@@ -70,4 +71,50 @@ class HomeScreenTest {
             "Add another card",
         ).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
     }
+
+    @Test
+    fun `after adding an entry it says so, and Undo takes it back`() {
+        var undone: Long? = null
+        compose.setContent {
+            DueNextBillTheme {
+                HomeScreen(
+                    state = HomeUiState("Sun, 13 Dec", banner = null, cards = listOf(paidTile)),
+                    onAddCard = {},
+                    justAdded = JustAdded(entryId = 7, message = "Spend of ₹450.00 added to SBI Card"),
+                    onUndo = { undone = it },
+                )
+            }
+        }
+
+        compose.onNodeWithText("Spend of ₹450.00 added to SBI Card").assertIsDisplayed()
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitForIdle()
+
+        undone shouldBe 7
+    }
+
+    @Test
+    fun `with a card, the Add button opens the entry form`() {
+        var opened = 0
+        compose.setContent {
+            DueNextBillTheme {
+                HomeScreen(HomeUiState("Sun, 13 Dec", null, listOf(paidTile)), onAddCard = {}, onAddEntry = { opened++ })
+            }
+        }
+
+        compose.onNodeWithText("Add", useUnmergedTree = true).performClick()
+
+        opened shouldBe 1
+    }
+
+    private val paidTile = CardTile(
+        id = 1,
+        bank = "SBI",
+        name = "SBI Card",
+        last4 = "1111",
+        chip = Chip("Paid", Tone.GOOD),
+        lastBill = null,
+        nextBill = BillFigure("Next bill so far", "₹0.00", "Statement · Due", "8 Jan · 28 Jan"),
+        notes = emptyList(),
+    )
 }
