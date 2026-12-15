@@ -31,6 +31,14 @@ jobs:
           java-version: 25
           cache: gradle
 
+      # Robolectric downloads a whole Android system (about 150 MB) from Maven Central the first time
+      # its tests run, outside Gradle and its cache. Keep it between runs, so one failed download
+      # can't fail the build. The key changes when the Robolectric version or the simulated SDK does.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', '**/robolectric.properties') }}
+
       - name: Engine tests, app unit tests, lint and debug build
         run: ./gradlew :core:engine:test :core:data:testDebugUnitTest :core:data:lintDebug :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --console=plain
 
