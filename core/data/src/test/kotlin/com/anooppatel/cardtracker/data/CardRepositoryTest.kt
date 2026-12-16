@@ -240,4 +240,59 @@ class CardRepositoryTest {
 
         repo.observeOverview(id).first()!!.anchorDate shouldBe day(11, 8)
     }
+    @Test
+    fun `a spend the statement doesn't list is counted on the next bill`() = runTest {
+        val repo = repositoryOn(day(1, 9, 2027))
+        val id = repo.addCard(sbi, StatementAnchor(day(12, 8), rs(2957)))
+        val swiggy = repo.addEntry(id, spend(rs(450), day(1, 7, 2027)))
+
+        repo.saveStatement(id, StatementAnchor(day(1, 8, 2027), rs(2957)), billedLater = setOf(swiggy))
+
+        repo.observeEntries(id).first().single().postedDate shouldBe day(1, 9, 2027)
+        val next = repo.observeOverview(id).first()!!.summary!!.nextBillSoFar
+        next.cycle.statementDate shouldBe day(2, 8, 2027)
+        next.charges shouldBe rs(450)
+    }
+
+    @Test
+    fun `saving the statement again can put the spend back on it`() = runTest {
+        val repo = repositoryOn(day(1, 9, 2027))
+        val id = repo.addCard(sbi, StatementAnchor(day(12, 8), rs(2957)))
+        val swiggy = repo.addEntry(id, spend(rs(450), day(1, 7, 2027)))
+        repo.saveStatement(id, StatementAnchor(day(1, 8, 2027), rs(2957)), billedLater = setOf(swiggy))
+
+        repo.saveStatement(id, StatementAnchor(day(1, 8, 2027), rs(3407)))
+
+        repo.observeEntries(id).first().single().postedDate.shouldBeNull()
+        repo.observeOverview(id).first()!!.summary!!.nextBillSoFar.charges shouldBe rs(0)
+    }
+
+    @Test
+    fun `only a spend from just before the statement can be billed later, or nothing is saved`() = runTest {
+        val repo = repositoryOn(day(1, 9, 2027))
+        val id = repo.addCard(sbi, StatementAnchor(day(12, 8), rs(2957)))
+        val early = repo.addEntry(id, spend(rs(450), day(1, 2, 2027)))
+
+        shouldThrow<IllegalArgumentException> {
+            repo.saveStatement(id, StatementAnchor(day(1, 8, 2027), rs(2957)), billedLater = setOf(early))
+        }
+
+        repo.observeOverview(id).first()!!.anchorDate shouldBe day(12, 8)
+    }
+
+    @Test
+    fun `the ledger estimates a statement, with or without the late spends`() = runTest {
+        val repo = repositoryOn(day(1, 9, 2027))
+        val id = repo.addCard(sbi, StatementAnchor(day(12, 8), rs(2957)))
+        repo.addEntry(id, LedgerEntry(EntryType.PAYMENT, rs(2957), day(12, 20)))
+        repo.addEntry(id, spend(rs(450), day(12, 13)))
+        val swiggy = repo.addEntry(id, spend(rs(300), day(1, 7, 2027)))
+
+        val stored = repo.observeLedger(id).first()!!
+
+        stored.spendsNear(day(1, 8, 2027)).map { it.id } shouldBe listOf(swiggy)
+        stored.estimate(day(1, 8, 2027), billedLater = emptySet()) shouldBe rs(750)
+        stored.estimate(day(1, 8, 2027), billedLater = setOf(swiggy)) shouldBe rs(450)
+        stored.estimate(day(12, 8), billedLater = emptySet()).shouldBeNull()
+    }
 }

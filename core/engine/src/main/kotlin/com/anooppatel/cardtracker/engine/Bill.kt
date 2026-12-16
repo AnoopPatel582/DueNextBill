@@ -25,7 +25,7 @@ data class Bill(
 /** An official statement total we trust. Bills are computed forward from it ("observed beats computed"). */
 data class StatementAnchor(val statementDate: LocalDate, val totalDue: Paise)
 
-/** The bill for [cycle]: sums the entries and the EMI lines dated inside it. */
+/** The bill for [cycle]: sums the entries billed inside it, and the EMI lines dated inside it. */
 fun billFor(
     cycle: Cycle,
     opening: Paise,
@@ -33,7 +33,7 @@ fun billFor(
     installments: List<EmiInstallment>,
 ): Bill {
     val dates = cycle.start..cycle.statementDate
-    val inCycle = entries.filter { it.date in dates }
+    val inCycle = entries.filter { it.billedOn in dates }
 
     fun sumOf(vararg types: EntryType): Paise =
         inCycle
@@ -56,7 +56,7 @@ fun billFor(
  * Every bill after [anchor], up to and including the cycle that contains [today]. The last one is always the
  * bill still building up: on the anchor's own statement day, that is the cycle starting tomorrow.
  * Each bill's closing balance becomes the next bill's opening balance.
- * Entries on or before the anchor's statement date are already inside its total, so they are ignored.
+ * Entries billed on or before the anchor's statement date are already inside its total, so they are ignored.
  */
 fun billsSince(
     anchor: StatementAnchor,
@@ -80,4 +80,21 @@ fun billsSince(
         cycle = cycleFor(cycle.statementDate.plusDays(1), config)
     } while (!cycle.start.isAfter(today))
     return bills
+}
+
+/**
+ * Our own calculation of the bill on [statementDate], counted forward from [anchor]. It's what we compare
+ * the bank's total with. Null when [anchor] is that statement or a later one: there is nothing to estimate.
+ */
+fun estimatedBill(
+    statementDate: LocalDate,
+    anchor: StatementAnchor,
+    config: BillingConfig,
+    entries: List<LedgerEntry>,
+    installments: List<EmiInstallment>,
+): Bill? {
+    if (!statementDate.isAfter(anchor.statementDate)) return null
+    require(config.isStatementDate(statementDate)) { "$statementDate is not a statement date for $config" }
+    // Counting up to the statement day itself makes its bill the last one
+    return billsSince(anchor, config, entries, installments, today = statementDate).last()
 }

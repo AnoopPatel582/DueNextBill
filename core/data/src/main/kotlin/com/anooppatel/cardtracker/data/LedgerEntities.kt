@@ -30,8 +30,10 @@ data class LedgerEntryEntity(
     @ColumnInfo(name = "converted_to_emi") val convertedToEmi: Boolean = false,
     /** Merchant or a note, for you to recognise the entry. The engine ignores it. */
     val description: String = "",
+    /** Set when the bank billed it on a later statement than [date] says. See [LedgerEntry.postedDate]. */
+    @ColumnInfo(name = "posted_date") val postedDate: LocalDate? = null,
 ) {
-    fun toEngine(): LedgerEntry = LedgerEntry(type, Paise(amountPaise), date, convertedToEmi)
+    fun toEngine(): LedgerEntry = LedgerEntry(type, Paise(amountPaise), date, convertedToEmi, postedDate)
 }
 
 /** One EMI line from the bank's schedule. See [EmiInstallment]. */
@@ -77,6 +79,7 @@ fun LedgerEntry.toEntity(cardId: Long, description: String = ""): LedgerEntryEnt
         date = date,
         convertedToEmi = convertedToEmi,
         description = description,
+        postedDate = postedDate,
     )
 
 fun EmiInstallment.toEntity(cardId: Long): EmiInstallmentEntity =

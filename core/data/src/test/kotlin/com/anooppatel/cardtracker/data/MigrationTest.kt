@@ -50,4 +50,26 @@ class MigrationTest {
             )
         }
     }
+    @Test
+    fun `version 2 to 3 adds the posted date and keeps your entries`() {
+        helper.createDatabase(2).use { v2 ->
+            v2.execSQL(
+                "INSERT INTO cards (bank, last4, nickname, statement_day, due_offset_days) " +
+                        "VALUES ('SBI', '1111', 'SBI Card', 8, 20)",
+            )
+            v2.execSQL(
+                "INSERT INTO ledger_entries (card_id, type, amount_paise, date, converted_to_emi, description) " +
+                        "VALUES (1, 'SPEND', 45000, 20825, 0, 'Swiggy')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(3).use { v3 ->
+            v3.prepare("SELECT amount_paise, description, posted_date FROM ledger_entries").use { row ->
+                row.step() shouldBe true
+                row.getLong(0) shouldBe 45000
+                row.getText(1) shouldBe "Swiggy"
+                row.isNull(2) shouldBe true // existing entries are billed by their own date
+            }
+        }
+    }
 }
