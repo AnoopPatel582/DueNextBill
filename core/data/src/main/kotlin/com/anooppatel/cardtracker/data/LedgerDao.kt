@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Upsert
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 /** Entries, EMI lines and statement anchors: everything the engine needs to compute a card's bills. */
@@ -23,6 +24,13 @@ interface LedgerDao {
     /** A card's entries, oldest first. */
     @Query("SELECT * FROM ledger_entries WHERE card_id = :cardId ORDER BY date, id")
     fun observeEntries(cardId: Long): Flow<List<LedgerEntryEntity>>
+
+    /** The same list, read once. */
+    @Query("SELECT * FROM ledger_entries WHERE card_id = :cardId ORDER BY date, id")
+    suspend fun entries(cardId: Long): List<LedgerEntryEntity>
+
+    @Update
+    suspend fun updateEntries(entries: List<LedgerEntryEntity>)
 
     @Insert
     suspend fun insertInstallments(installments: List<EmiInstallmentEntity>)

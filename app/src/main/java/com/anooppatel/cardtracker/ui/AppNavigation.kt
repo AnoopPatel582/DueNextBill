@@ -9,9 +9,11 @@ import androidx.navigation.compose.rememberNavController
 import com.anooppatel.cardtracker.ui.addcard.AddCardScreen
 import com.anooppatel.cardtracker.ui.addentry.AddEntryScreen
 import com.anooppatel.cardtracker.ui.home.HomeScreen
+import com.anooppatel.cardtracker.ui.statement.StatementTotal
+import com.anooppatel.cardtracker.ui.statement.StatementTotalScreen
 import kotlinx.serialization.Serializable
 
-// The app's screens, like routes in a web app. A screen that needs an id later becomes a data class.
+// The app's screens, like routes in a web app. A screen that needs an id is a data class, like StatementTotal.
 @Serializable
 private data object Home
 
@@ -34,6 +36,7 @@ fun AppNavigation() {
                 // launchSingleTop: a quick double tap opens a form once, not twice
                 onAddCard = { nav.navigate(AddCard) { launchSingleTop = true } },
                 onAddEntry = { nav.navigate(AddEntry) { launchSingleTop = true } },
+                onAddStatement = { cardId -> nav.navigate(StatementTotal(cardId)) { launchSingleTop = true } },
                 justAdded = justAdded,
                 onJustAddedShown = { results[JUST_ADDED] = null },
             )
@@ -47,6 +50,9 @@ fun AppNavigation() {
                 if (added != null) nav.getBackStackEntry<Home>().savedStateHandle[JUST_ADDED] = added
                 nav.popBackStack<Home>(inclusive = false)
             })
+        }
+        composable<StatementTotal> {
+            StatementTotalScreen(onDone = { nav.popBackStack<Home>(inclusive = false) })
         }
     }
 }

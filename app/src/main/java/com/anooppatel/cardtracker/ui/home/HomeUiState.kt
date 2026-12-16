@@ -30,6 +30,8 @@ data class CardTile(
     /** Null until the card has its first statement total. */
     val nextBill: BillFigure?,
     val notes: List<String>,
+    /** The button that asks for a statement total, when one is due to be entered. */
+    val statementAction: String? = null,
 )
 
 /** An amount with its caption, and a date with its caption. */
@@ -108,7 +110,15 @@ private fun tileOf(overview: CardOverview, today: LocalDate): CardTile {
         } else {
             notesOf(summary, overview, today)
         },
+        statementAction = summary?.let { statementActionOf(it, overview, today) },
     )
+}
+
+/** Asks for a statement total once a bill we only estimated is out, and on the statement day itself. */
+private fun statementActionOf(summary: CardSummary, overview: CardOverview, today: LocalDate): String? = when {
+    overview.lastBillIsEstimate -> "Add the ${summary.lastStatement.cycle.statementDate.format(DAY)} statement total"
+    summary.nextBillSoFar.cycle.statementDate == today -> "Add today's statement total"
+    else -> null
 }
 
 private fun chipOf(bill: BillStatus): Chip? = when (bill.status) {

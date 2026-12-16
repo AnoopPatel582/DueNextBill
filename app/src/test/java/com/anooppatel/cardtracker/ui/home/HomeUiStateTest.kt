@@ -188,4 +188,24 @@ class HomeUiStateTest {
         // The 20 paise is all there is on the 8 Dec bill
         stateOn(day(12, 13)).cards.single().chip shouldBe Chip("Nothing due", Tone.GOOD)
     }
+    @Test
+    fun `a bill we only estimated asks for its statement total`() {
+        val state = homeUiState(listOf(sbiOn(day(11, 10))), day(11, 10))
+
+        state.cards.single().statementAction shouldBe "Add the 8 Nov statement total"
+    }
+
+    @Test
+    fun `on the statement day, it asks for today's statement`() {
+        val state = homeUiState(listOf(sbiOn(day(11, 8))), day(11, 8))
+
+        state.cards.single().statementAction shouldBe "Add today's statement total"
+    }
+
+    @Test
+    fun `with the latest statement entered, there's nothing to ask`() {
+        val state = homeUiState(listOf(sbiOn(day(10, 20))), day(10, 20))
+
+        state.cards.single().statementAction.shouldBeNull()
+    }
 }

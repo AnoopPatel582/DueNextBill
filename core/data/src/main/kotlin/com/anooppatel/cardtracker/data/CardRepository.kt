@@ -9,13 +9,17 @@ import com.anooppatel.cardtracker.engine.Reminder
 import com.anooppatel.cardtracker.engine.StatementAnchor
 import com.anooppatel.cardtracker.engine.amountThatMayMove
 import com.anooppatel.cardtracker.engine.cardSummary
+import com.anooppatel.cardtracker.engine.cycleFor
+import com.anooppatel.cardtracker.engine.estimatedBill
 import com.anooppatel.cardtracker.engine.isStatementDate
 import com.anooppatel.cardtracker.engine.reminderFor
+import com.anooppatel.cardtracker.engine.spendsThatMayMove
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import java.time.Clock
 import java.time.LocalDate
 
@@ -37,6 +41,34 @@ data class CardOverview(
     /** The date of the last statement total you entered. Entries on or before it are already in that total. */
     val anchorDate: LocalDate? = null,
 )
+
+/** Everything stored for one card, with the latest statement total you entered ([anchor], null before the first). */
+data class CardLedger(
+    val card: CardEntity,
+    val anchor: StatementAnchor?,
+    val entries: List<LedgerEntryEntity>,
+    val installments: List<EmiInstallment>,
+) {
+    /** Spends from the last days before [statementDate] that the bank may have billed on the next statement instead. */
+    fun spendsNear(statementDate: LocalDate): List<LedgerEntryEntity> = spendsNear(card, entries, statementDate)
+
+    /**
+     * Our estimate of the total on [statementDate], if the spends in [billedLater] aren't on it.
+     * Null when there is nothing to estimate: that statement's total is already entered.
+     */
+    fun estimate(statementDate: LocalDate, billedLater: Set<Long>): Paise? {
+        val anchor = anchor ?: return null
+        val near = spendsNear(statementDate).map { it.id }.toSet()
+        val asTicked = entries.map {
+            when (it.id) {
+                in billedLater -> it.copy(postedDate = statementDate.plusDays(1))
+                in near -> it.copy(postedDate = null)
+                else -> it
+            }.toEngine()
+        }
+        return estimatedBill(statementDate, anchor, card.billingConfig(), asTicked, installments)?.closing
+    }
+}
 
 /**
  * The only door the UI uses to the data: it writes through here, and reads [CardOverview]s that
@@ -75,27 +107,38 @@ class CardRepository(private val db: AppDatabase, private val clock: Clock = Clo
     /**
      * Records an official statement total. It becomes the new starting point if it is the latest.
      * Rejects a date this card has no statement on: once saved, it would break every calculation after it.
+     *
+     * [billedLater] are spends from the last days before the statement that aren't on it, because the merchant
+     * settled them late: they're counted on the next bill. Every other spend from those days is on this statement.
+     * All of it is one transaction, so the total and the spends never disagree.
      */
-    suspend fun saveStatement(cardId: Long, anchor: StatementAnchor) {
+    suspend fun saveStatement(cardId: Long, anchor: StatementAnchor, billedLater: Set<Long> = emptySet()) = db.withTransaction {
         val card = requireNotNull(cards.byId(cardId)) { "no card with id $cardId" }
         val date = anchor.statementDate
         require(card.billingConfig().isStatementDate(date)) { "${card.bank} has no statement on $date" }
         require(!date.isAfter(LocalDate.now(clock))) { "the statement of $date doesn't exist yet" }
+        val near = spendsNear(card, ledger.entries(cardId), date)
+        require(near.map { it.id }.containsAll(billedLater)) { "only a spend from just before $date can be billed later" }
+
         ledger.upsertAnchor(anchor.toEntity(cardId))
+        ledger.updateEntries(near.map { it.copy(postedDate = if (it.id in billedLater) date.plusDays(1) else null) })
     }
 
     fun observeEntries(cardId: Long): Flow<List<LedgerEntryEntity>> = ledger.observeEntries(cardId)
 
-    /** One card's overview, kept up to date. Emits null if the card doesn't exist. */
-    fun observeOverview(cardId: Long): Flow<CardOverview?> =
+    /** Everything stored for one card, kept up to date. Emits null if the card doesn't exist. */
+    fun observeLedger(cardId: Long): Flow<CardLedger?> =
         combine(
             cards.observeById(cardId),
             ledger.observeEntries(cardId),
             ledger.observeInstallments(cardId),
             ledger.observeLatestAnchor(cardId),
         ) { card, entries, installments, anchor ->
-            card?.let { overviewOf(it, entries, installments, anchor) }
+            card?.let { CardLedger(it, anchor?.toEngine(), entries, installments.map { line -> line.toEngine() }) }
         }
+
+    /** One card's overview, kept up to date. Emits null if the card doesn't exist. */
+    fun observeOverview(cardId: Long): Flow<CardOverview?> = observeLedger(cardId).map { it?.let(::overviewOf) }
 
     /** Every card's overview, in the order the cards were added. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -109,12 +152,8 @@ class CardRepository(private val db: AppDatabase, private val clock: Clock = Clo
             }
         }
 
-    private fun overviewOf(
-        card: CardEntity,
-        entries: List<LedgerEntryEntity>,
-        installments: List<EmiInstallmentEntity>,
-        anchor: StatementAnchorEntity?,
-    ): CardOverview {
+    private fun overviewOf(stored: CardLedger): CardOverview {
+        val (card, anchor, entries, installments) = stored
         val today = LocalDate.now(clock)
         // A statement from the future is only possible if the phone's date was moved back after saving it
         if (anchor == null) return CardOverview(card, null, null, null)
@@ -122,10 +161,10 @@ class CardRepository(private val db: AppDatabase, private val clock: Clock = Clo
 
         val engineEntries = entries.map { it.toEngine() }
         val summary = cardSummary(
-            anchor = anchor.toEngine(),
+            anchor = anchor,
             config = card.billingConfig(),
             entries = engineEntries,
-            installments = installments.map { it.toEngine() },
+            installments = installments,
             today = today,
         )
         return CardOverview(
@@ -137,4 +176,10 @@ class CardRepository(private val db: AppDatabase, private val clock: Clock = Clo
             anchorDate = anchor.statementDate,
         )
     }
+}
+
+/** The spends a bank may bill on the statement after [statementDate]: those from its last days, by the day you paid. */
+private fun spendsNear(card: CardEntity, entries: List<LedgerEntryEntity>, statementDate: LocalDate): List<LedgerEntryEntity> {
+    val cycle = cycleFor(statementDate, card.billingConfig())
+    return entries.filter { spendsThatMayMove(cycle, listOf(it.toEngine())).isNotEmpty() }
 }

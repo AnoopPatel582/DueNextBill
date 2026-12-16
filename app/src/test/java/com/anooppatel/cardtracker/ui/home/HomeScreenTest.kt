@@ -107,6 +107,21 @@ class HomeScreenTest {
         opened shouldBe 1
     }
 
+    @Test
+    fun `the statement button opens the statement screen for that card`() {
+        var opened: Long? = null
+        val tile = paidTile.copy(id = 7, statementAction = "Add the 8 Dec statement total")
+        compose.setContent {
+            DueNextBillTheme {
+                HomeScreen(HomeUiState("Fri, 11 Dec", null, listOf(tile)), onAddCard = {}, onAddStatement = { opened = it })
+            }
+        }
+
+        compose.onNodeWithText("Add the 8 Dec statement total").performClick()
+
+        opened shouldBe 7
+    }
+
     private val paidTile = CardTile(
         id = 1,
         bank = "SBI",

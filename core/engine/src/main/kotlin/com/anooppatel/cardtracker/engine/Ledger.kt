@@ -23,17 +23,25 @@ enum class EntryType {
  *
  * [convertedToEmi] marks a spend that the bank turned into an EMI. Its full amount
  * is no longer billed; the monthly [EmiInstallment]s are billed instead.
+ *
+ * [postedDate] is set when the bank billed the entry later than its [date] says: a spend made just before
+ * a statement that the merchant settled after it, so it's on the next bill. Null means it's billed by [date].
  */
 data class LedgerEntry(
     val type: EntryType,
     val amount: Paise,
     val date: LocalDate,
     val convertedToEmi: Boolean = false,
+    val postedDate: LocalDate? = null,
 ) {
     init {
         require(amount > Paise.ZERO) { "amount must be positive: $amount" }
         require(!convertedToEmi || type == EntryType.SPEND) { "only a SPEND can be converted to EMI" }
+        require(postedDate == null || !postedDate.isBefore(date)) { "posted on $postedDate, before it was made on $date" }
     }
+
+    /** The day that decides which bill this entry is on. */
+    val billedOn: LocalDate get() = postedDate ?: date
 }
 
 /** One EMI line on a statement, taken from the bank's amortization schedule. */

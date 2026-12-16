@@ -18,6 +18,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -61,10 +62,11 @@ fun HomeScreen(
     onAddEntry: () -> Unit,
     justAdded: JustAdded?,
     onJustAddedShown: () -> Unit,
+    onAddStatement: (cardId: Long) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    HomeScreen(state, onAddCard, onAddEntry, justAdded, viewModel::undo, onJustAddedShown)
+    HomeScreen(state, onAddCard, onAddEntry, justAdded, viewModel::undo, onJustAddedShown, onAddStatement)
 }
 
 @Composable
@@ -75,6 +77,7 @@ fun HomeScreen(
     justAdded: JustAdded? = null,
     onUndo: (entryId: Long) -> Unit = {},
     onJustAddedShown: () -> Unit = {},
+    onAddStatement: (cardId: Long) -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     // Says what was just added, with a way to take it back. Shown once: then Home forgets it.
@@ -113,7 +116,7 @@ fun HomeScreen(
         ) {
             item { Header(state.today) }
             state.banner?.let { banner -> item { SummaryBanner(banner) } }
-            items(state.cards, key = { it.id }) { CardTileView(it) }
+            items(state.cards, key = { it.id }) { CardTileView(it, onAddStatement) }
             item {
                 TextButton(onClick = onAddCard, modifier = Modifier.fillMaxWidth()) { Text("Add another card") }
             }
@@ -148,7 +151,7 @@ private fun SummaryBanner(banner: Banner) {
 }
 
 @Composable
-private fun CardTileView(tile: CardTile) {
+private fun CardTileView(tile: CardTile,onAddStatement: (cardId: Long) -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = TileShape,
@@ -172,6 +175,9 @@ private fun CardTileView(tile: CardTile) {
                 Figure(it)
             }
             if (tile.notes.isNotEmpty()) Notes(tile.notes)
+            tile.statementAction?.let { action ->
+                OutlinedButton(onClick = { onAddStatement(tile.id) }, modifier = Modifier.fillMaxWidth()) { Text(action) }
+            }
         }
     }
 }
