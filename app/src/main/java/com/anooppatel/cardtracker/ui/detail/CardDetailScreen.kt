@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anooppatel.cardtracker.R
 import com.anooppatel.cardtracker.ui.DeleteButton
 import com.anooppatel.cardtracker.ui.DeleteDialog
+import com.anooppatel.cardtracker.ui.emi.EmiRow
 import com.anooppatel.cardtracker.ui.home.Chip
 import com.anooppatel.cardtracker.ui.home.StatusChip
 import com.anooppatel.cardtracker.ui.home.Tone
@@ -48,12 +49,14 @@ fun CardDetailScreen(
     onBack: () -> Unit,
     onAddStatement: (cardId: Long) -> Unit,
     onEditEntry: (entryId: Long) -> Unit,
+    onAddEmi: (cardId: Long) -> Unit,
+    onEditEmi: (emiId: Long) -> Unit,
     viewModel: CardDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel.deleted) { if (viewModel.deleted) onBack() }
     val shown = state ?: return
-    CardDetailScreen(shown, onBack, { onAddStatement(shown.id) }, onEditEntry, viewModel::deleteCard)
+    CardDetailScreen(shown, onBack, { onAddStatement(shown.id) }, onEditEntry, { onAddEmi(shown.id) }, onEditEmi, viewModel::deleteCard)
 }
 
 @Composable
@@ -62,6 +65,8 @@ fun CardDetailScreen(
     onBack: () -> Unit,
     onAddStatement: () -> Unit,
     onEditEntry: (entryId: Long) -> Unit,
+    onAddEmi: () -> Unit,
+    onEditEmi: (emiId: Long) -> Unit,
     onDeleteCard: () -> Unit,
 ) {
     var confirming by rememberSaveable { mutableStateOf(false) }
@@ -82,7 +87,7 @@ fun CardDetailScreen(
             }
             state.nextBill?.let { item { BreakdownCard(it) } }
             state.lastBill?.let { item { LastBillCard(it, state.statementAction, onAddStatement) } }
-            item { EntriesCard(state.entriesTitle, state.entries, onEditEntry) }
+            item { EmisCard(state.emis, onAddEmi, onEditEmi) }
             item {
                 DeleteButton("Delete card", onClick = { confirming = true }, modifier = Modifier.fillMaxWidth())
             }
@@ -191,6 +196,41 @@ private fun EntriesCard(title: String, entries: List<EntryRow>, onEditEntry: (Lo
     }
 }
 
+@Composable
+private fun EmisCard(emis: List<EmiRow>, onAddEmi: () -> Unit, onEditEmi: (Long) -> Unit) {
+    Panel {
+        Column(Modifier.padding(vertical = 12.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Text("EMIs", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    if (emis.isEmpty()) "If the bank turned a spend into monthly EMIs, add it here." else "Tap one to change or delete it.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            emis.forEach { emi ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onEditEmi(emi.id) }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(emi.title, style = MaterialTheme.typography.bodyLarge)
+                        Text(emi.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(emi.status, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            OutlinedButton(onClick = onAddEmi, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Text("Add EMI")
+            }
+        }
+    }
+}
+
+
 @Preview(name = "Card detail", heightDp = 1000)
 @Composable
 private fun CardDetailPreview() {
@@ -220,11 +260,14 @@ private fun CardDetailPreview() {
                     EntryRow(2, "Payment", "20 Dec", "− ₹2,957.00"),
                     EntryRow(1, "Spend", "13 Dec", "₹450.00"),
                 ),
+                emis = listOf(EmiRow(1, "Phone", "₹238.52 a month · 8 Nov 2026 to 8 Oct 2027", "10 bills left")),
                 deleteWarning = "This removes SBI Card, its statement totals and the 3 entries you added. You can't undo this.",
             ),
             onBack = {},
             onAddStatement = {},
             onEditEntry = {},
+            onAddEmi = {},
+            onEditEmi = {},
             onDeleteCard = {},
         )
     }

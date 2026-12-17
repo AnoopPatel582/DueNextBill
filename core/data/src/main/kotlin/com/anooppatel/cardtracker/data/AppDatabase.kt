@@ -13,8 +13,9 @@ import androidx.room.TypeConverters
  * 1. cards
  * 2. ledger_entries, emi_installments, statement_anchors. Only new tables, so Room writes
  *    the migration itself by comparing schemas/1.json with schemas/2.json.
- *    3. ledger_entries.posted_date, for a spend the bank billed a statement later. A new column that may be
+ * 3. ledger_entries.posted_date, for a spend the bank billed a statement later. A new column that may be
  *     empty, so Room writes this migration too.
+ * 4. emi_plans, the EMIs you enter. A new table only, so Room writes this migration too.
  */
 @Database(
     entities = [
@@ -22,9 +23,10 @@ import androidx.room.TypeConverters
         LedgerEntryEntity::class,
         EmiInstallmentEntity::class,
         StatementAnchorEntity::class,
+        EmiPlanEntity::class,
     ],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    version = 4,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

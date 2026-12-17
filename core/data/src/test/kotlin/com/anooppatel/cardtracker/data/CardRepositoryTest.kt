@@ -3,6 +3,7 @@ package com.anooppatel.cardtracker.data
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.anooppatel.cardtracker.engine.EmiInstallment
+import com.anooppatel.cardtracker.engine.EmiPlan
 import com.anooppatel.cardtracker.engine.EntryType
 import com.anooppatel.cardtracker.engine.LedgerEntry
 import com.anooppatel.cardtracker.engine.Paise
@@ -333,5 +334,57 @@ class CardRepositoryTest {
         repo.entry(swiggy).shouldBeNull()
         repo.observeAllOverviews().first().map { it.card.id } shouldBe listOf(iciciId)
         repo.observeEntries(iciciId).first().size shouldBe 1
+    }
+    private val phone = EmiPlan(firstBill = day(11, 8), months = 12, monthly = rs(238, 52), firstMonth = rs(264, 59))
+
+    @Test
+    fun `an EMI adds its line to each bill, but not to the ones already in a statement total`() = runTest {
+        val repo = repositoryOn(day(12, 20))
+        val id = repo.addCard(sbi, StatementAnchor(day(12, 8), rs(2957)))
+
+        repo.addEmi(id, phone, name = "Phone")
+
+        val next = repo.observeOverview(id).first()!!.summary!!.nextBillSoFar
+        next.emi shouldBe rs(238, 52)
+        next.closing shouldBe rs(2957) + rs(238, 52)
+        repo.observeEmis(id).first().single().name shouldBe "Phone"
+    }
+
+    @Test
+    fun `an EMI must start on one of the card's statement dates`() = runTest {
+        val repo = repositoryOn(day(12, 20))
+        val id = repo.addCard(sbi, StatementAnchor(day(12, 8), rs(2957)))
+
+        shouldThrow<IllegalArgumentException> { repo.addEmi(id, phone.copy(firstBill = day(11, 16))) }
+
+        repo.observeEmis(id).first().shouldBeEmpty()
+    }
+
+    @Test
+    fun `an EMI can be changed or deleted, and the bill follows`() = runTest {
+        val repo = repositoryOn(day(12, 20))
+        val id = repo.addCard(sbi, StatementAnchor(day(12, 8), rs(2957)))
+        val emiId = repo.addEmi(id, phone)
+
+        repo.updateEmi(repo.emi(emiId)!!.copy(months = 2)) // ended with the 8 Dec bill
+        repo.observeOverview(id).first()!!.summary!!.nextBillSoFar.emi shouldBe Paise.ZERO
+
+        repo.updateEmi(repo.emi(emiId)!!.copy(months = 12, monthlyPaise = 25_000))
+        repo.observeOverview(id).first()!!.summary!!.nextBillSoFar.emi shouldBe rs(250)
+
+        repo.deleteEmi(emiId)
+        repo.emi(emiId).shouldBeNull()
+        repo.observeOverview(id).first()!!.summary!!.nextBillSoFar.emi shouldBe Paise.ZERO
+    }
+
+    @Test
+    fun `deleting a card deletes its EMIs`() = runTest {
+        val repo = repositoryOn(day(12, 20))
+        val id = repo.addCard(sbi, StatementAnchor(day(12, 8), rs(2957)))
+        val emiId = repo.addEmi(id, phone)
+
+        repo.deleteCard(id)
+
+        repo.emi(emiId).shouldBeNull()
     }
 }

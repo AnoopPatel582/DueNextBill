@@ -13,6 +13,9 @@ import com.anooppatel.cardtracker.ui.addentry.AddEntryScreen
 import com.anooppatel.cardtracker.ui.addentry.EditEntry
 import com.anooppatel.cardtracker.ui.detail.CardDetail
 import com.anooppatel.cardtracker.ui.detail.CardDetailScreen
+import com.anooppatel.cardtracker.ui.emi.AddEmi
+import com.anooppatel.cardtracker.ui.emi.EditEmi
+import com.anooppatel.cardtracker.ui.emi.EmiScreen
 import com.anooppatel.cardtracker.ui.home.HomeScreen
 import com.anooppatel.cardtracker.ui.statement.StatementTotal
 import com.anooppatel.cardtracker.ui.statement.StatementTotalScreen
@@ -62,7 +65,15 @@ fun AppNavigation() {
                 onBack = { nav.popBackStack<Home>(inclusive = false) },
                 onAddStatement = { cardId -> nav.navigate(StatementTotal(cardId)) { launchSingleTop = true } },
                 onEditEntry = { entryId -> nav.navigate(EditEntry(entryId)) { launchSingleTop = true } },
+                onAddEmi = { cardId -> nav.navigate(AddEmi(cardId)) { launchSingleTop = true } },
+                onEditEmi = { emiId -> nav.navigate(EditEmi(emiId)) { launchSingleTop = true } },
             )
+        }
+        composable<AddEmi> {
+            EmiScreen(onDone = { nav.leave<AddEmi>() })
+        }
+        composable<EditEmi> {
+            EmiScreen(onDone = { nav.leave<EditEmi>() })
         }
         composable<EditEntry> {
             AddEntryScreen(onDone = { nav.leave<EditEntry>() })

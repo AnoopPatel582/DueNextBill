@@ -3,6 +3,7 @@ package com.anooppatel.cardtracker.data
 import androidx.room.withTransaction
 import com.anooppatel.cardtracker.engine.CardSummary
 import com.anooppatel.cardtracker.engine.EmiInstallment
+import com.anooppatel.cardtracker.engine.EmiPlan
 import com.anooppatel.cardtracker.engine.LedgerEntry
 import com.anooppatel.cardtracker.engine.Paise
 import com.anooppatel.cardtracker.engine.Reminder
@@ -116,6 +117,31 @@ class CardRepository(private val db: AppDatabase, private val clock: Clock = Clo
     suspend fun addInstallments(cardId: Long, installments: List<EmiInstallment>) =
         ledger.insertInstallments(installments.map { it.toEntity(cardId) })
 
+
+    /** Adds an EMI. Rejects a first bill that isn't one of the card's statement dates. */
+    suspend fun addEmi(cardId: Long, plan: EmiPlan, name: String = ""): Long {
+        check(cardId, plan)
+        return ledger.insertPlan(plan.toEntity(cardId, name))
+    }
+
+    /** One EMI, or null if it's gone. */
+    suspend fun emi(id: Long): EmiPlanEntity? = ledger.planById(id)
+
+    /** Saves changes to an EMI, checked the same way as a new one. */
+    suspend fun updateEmi(emi: EmiPlanEntity) {
+        check(emi.cardId, emi.toEngine())
+        ledger.updatePlan(emi)
+    }
+
+    suspend fun deleteEmi(id: Long) = ledger.deletePlanById(id)
+
+    fun observeEmis(cardId: Long): Flow<List<EmiPlanEntity>> = ledger.observePlans(cardId)
+
+    private suspend fun check(cardId: Long, plan: EmiPlan) {
+        val card = requireNotNull(cards.byId(cardId)) { "no card with id $cardId" }
+        plan.billDates(card.billingConfig())
+    }
+
     /**
      * Records an official statement total. It becomes the new starting point if it is the latest.
      * Rejects a date this card has no statement on: once saved, it would break every calculation after it.
@@ -144,9 +170,14 @@ class CardRepository(private val db: AppDatabase, private val clock: Clock = Clo
             cards.observeById(cardId),
             ledger.observeEntries(cardId),
             ledger.observeInstallments(cardId),
+            ledger.observePlans(cardId),
             ledger.observeLatestAnchor(cardId),
-        ) { card, entries, installments, anchor ->
-            card?.let { CardLedger(it, anchor?.toEngine(), entries, installments.map { line -> line.toEngine() }) }
+        ) { card, entries, installments, plans, anchor ->
+            card?.let {
+                // Each EMI you entered becomes one line per statement, counted like a line from the bank's schedule
+                val emiLines = plans.flatMap { plan -> plan.toEngine().installments(it.billingConfig()) }
+                CardLedger(it, anchor?.toEngine(), entries, installments.map { line -> line.toEngine() } + emiLines)
+            }
         }
 
     /** One card's overview, kept up to date. Emits null if the card doesn't exist. */

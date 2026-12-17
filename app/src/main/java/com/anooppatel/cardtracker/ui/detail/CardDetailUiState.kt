@@ -1,6 +1,7 @@
 package com.anooppatel.cardtracker.ui.detail
 
 import com.anooppatel.cardtracker.data.CardOverview
+import com.anooppatel.cardtracker.data.EmiPlanEntity
 import com.anooppatel.cardtracker.data.LedgerEntryEntity
 import com.anooppatel.cardtracker.engine.Bill
 import com.anooppatel.cardtracker.engine.BillStatus
@@ -12,6 +13,8 @@ import com.anooppatel.cardtracker.engine.cycleFor
 import com.anooppatel.cardtracker.engine.formatInr
 import com.anooppatel.cardtracker.ui.DAY
 import com.anooppatel.cardtracker.ui.addentry.label
+import com.anooppatel.cardtracker.ui.emi.EmiRow
+import com.anooppatel.cardtracker.ui.emi.toRow
 import com.anooppatel.cardtracker.ui.home.Chip
 import com.anooppatel.cardtracker.ui.home.chipOf
 import java.time.LocalDate
@@ -29,6 +32,8 @@ data class CardDetailUiState(
     val entriesTitle: String,
     /** The entries counted after your last statement total, newest first. Older ones are inside that total. */
     val entries: List<EntryRow>,
+    /** Every EMI on the card, finished ones too. */
+    val emis: List<EmiRow>,
     val deleteWarning: String,
 )
 
@@ -41,7 +46,7 @@ data class LastBill(val title: String, val amount: String, val detail: String, v
 
 data class EntryRow(val id: Long, val title: String, val detail: String, val amount: String)
 
-fun cardDetailUiState(overview: CardOverview, entries: List<LedgerEntryEntity>, today: LocalDate): CardDetailUiState {
+fun cardDetailUiState(overview: CardOverview, entries: List<LedgerEntryEntity>, today: LocalDate, emis: List<EmiPlanEntity> = emptyList(),): CardDetailUiState {
     val card = overview.card
     val summary = overview.summary
     val anchorDate = overview.anchorDate
@@ -49,11 +54,10 @@ fun cardDetailUiState(overview: CardOverview, entries: List<LedgerEntryEntity>, 
         .filter { anchorDate == null || it.toEngine().billedOn.isAfter(anchorDate) }
         .sortedWith(compareByDescending<LedgerEntryEntity> { it.date }.thenByDescending { it.id })
     val name = card.nickname.ifBlank { card.bank }
-    val added = when (entries.size) {
-        0 -> ""
-        1 -> " and the 1 entry you added"
-        else -> " and the ${entries.size} entries you added"
-    }
+    val added = listOfNotNull(
+        count(entries.size, "entry", "entries"),
+        count(emis.size, "EMI", "EMIs"),
+    )
     return CardDetailUiState(
         id = card.id,
         name = name,
@@ -68,7 +72,12 @@ fun cardDetailUiState(overview: CardOverview, entries: List<LedgerEntryEntity>, 
         },
         entriesTitle = anchorDate?.let { "Since your ${it.format(DAY)} statement" } ?: "Entries",
         entries = counted.map { rowOf(it, card.billingConfig()) },
-        deleteWarning = "This removes $name, its statement totals$added. You can't undo this.",
+        emis = emis.map { it.toRow(card.billingConfig(), today) },
+        deleteWarning = when (added.size) {
+            0 -> "This removes $name and its statement totals."
+            1 -> "This removes $name, its statement totals and ${added[0]} you added."
+            else -> "This removes $name, its statement totals, ${added[0]} and ${added[1]} you added."
+        } + " You can't undo this.",
     )
 }
 
@@ -111,6 +120,14 @@ private fun rowOf(entry: LedgerEntryEntity, config: BillingConfig): EntryRow {
         amount = if (entry.type == EntryType.PAYMENT || entry.type == EntryType.CREDIT) "− $amount" else amount,
     )
 }
+
+/** "the 1 entry", "the 3 entries", or null for none. */
+private fun count(n: Int, one: String, many: String): String? = when (n) {
+    0 -> null
+    1 -> "the 1 $one"
+    else -> "the $n $many"
+}
+
 
 /** "− ₹450.00", or "₹0.00": an amount that lowers the bill. */
 private fun less(amount: Paise): String = if (amount == Paise.ZERO) amount.formatInr() else "− ${amount.formatInr()}"
