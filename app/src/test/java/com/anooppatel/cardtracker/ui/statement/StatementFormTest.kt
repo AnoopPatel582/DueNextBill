@@ -89,4 +89,12 @@ class StatementFormTest {
         StatementForm(total = "").error() shouldBe "Enter the total amount due, like 2957.20"
         StatementForm(total = "2,957.20").error().shouldBeNull()
     }
+
+    @Test
+    fun `on a statement day with the last total entered, today's statement is chosen`() {
+        val jan8 = ledger().copy(anchor = StatementAnchor(day(12, 8, 2026), rs(2957)))
+
+        statementUiState(jan8, StatementForm(), today = day(1, 8)).date shouldBe day(1, 8)
+        statementUiState(jan8, StatementForm(), today = day(12, 20, 2026)).date shouldBe day(12, 8, 2026) // to correct it
+    }
 }

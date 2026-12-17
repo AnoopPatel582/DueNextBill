@@ -20,6 +20,10 @@ interface CardDao {
     @Query("SELECT * FROM cards WHERE id = :id")
     suspend fun byId(id: Long): CardEntity?
 
+    /** Deletes the card. Its entries, EMI lines and statement totals go with it (CASCADE). */
+    @Query("DELETE FROM cards WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
     /** Whether this card is already saved. Ignores capitals, so "hdfc" and "HDFC" are the same bank. */
     @Query("SELECT EXISTS(SELECT 1 FROM cards WHERE bank = :bank COLLATE NOCASE AND last4 = :last4)")
     suspend fun exists(bank: String, last4: String): Boolean

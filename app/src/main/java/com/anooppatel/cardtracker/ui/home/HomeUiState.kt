@@ -121,7 +121,7 @@ private fun statementActionOf(summary: CardSummary, overview: CardOverview, toda
     else -> null
 }
 
-private fun chipOf(bill: BillStatus): Chip? = when (bill.status) {
+internal fun chipOf(bill: BillStatus): Chip? = when (bill.status) {
     PaymentStatus.OPEN -> null
     PaymentStatus.PAID -> Chip(if (bill.amountDue >= Paise.ONE_RUPEE) "Paid" else "Nothing due", Tone.GOOD)
     PaymentStatus.OVERDUE -> Chip("Past due date", Tone.ATTENTION)

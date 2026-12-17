@@ -32,6 +32,9 @@ interface LedgerDao {
     @Update
     suspend fun updateEntries(entries: List<LedgerEntryEntity>)
 
+    @Query("SELECT * FROM ledger_entries WHERE id = :id")
+    suspend fun entryById(id: Long): LedgerEntryEntity?
+
     @Insert
     suspend fun insertInstallments(installments: List<EmiInstallmentEntity>)
 
