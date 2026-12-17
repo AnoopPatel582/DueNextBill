@@ -1,6 +1,8 @@
 package com.anooppatel.cardtracker.ui.addentry
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -193,5 +195,43 @@ class AddEntryScreenTest {
         }
 
         entries(sbiId).shouldBeEmpty()
+    }
+
+
+    @Test
+    fun `a spend turned into EMI is saved that way`() {
+        show()
+        compose.onNodeWithText("Amount").performTextInput("2549.39")
+
+        compose.onNodeWithText("Turned into EMI").performScrollTo().performClick()
+        compose.onNodeWithText("Not added to your bill as one amount.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            result != null
+        }
+
+        entries(sbiId).single().convertedToEmi shouldBe true
+    }
+
+    @Test
+    fun `the switch is only for spends, and turning it off is saved`() {
+        val id = runBlocking {
+            repository.addEntry(sbiId, LedgerEntry(EntryType.SPEND, Paise.ofRupees(2549, 39), LocalDate.of(2026, 12, 10), convertedToEmi = true), "Phone")
+        }
+        show(entryId = id)
+        compose.onNodeWithText("Turned into EMI").performScrollTo().assertIsOn()
+
+        compose.onNodeWithText("Payment").performClick()
+        compose.onNodeWithText("Turned into EMI").assertDoesNotExist()
+        compose.onNodeWithText("Spend").performClick()
+        compose.onNodeWithText("Turned into EMI").performScrollTo().performClick().assertIsOff()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            result != null
+        }
+
+        entries(sbiId).single().convertedToEmi shouldBe false
     }
 }

@@ -50,7 +50,12 @@ data class EntryForm(
     val cardId: Long? = null,
     val date: LocalDate? = null,
     val note: String = "",
+    /** The bank turned this spend into monthly EMIs. Only used while [type] is a spend. */
+    val turnedIntoEmi: Boolean = false,
 ) : Serializable {
+
+    /** Whether the switch is on and means something: only a spend can be turned into EMIs. */
+    val isEmi: Boolean get() = turnedIntoEmi && type == EntryType.SPEND
 
     fun dateOn(today: LocalDate): LocalDate = date ?: today
 
@@ -80,13 +85,19 @@ data class EntryForm(
 
     /** Only when [errors] is empty. */
     fun toEntry(today: LocalDate): LedgerEntry =
-        LedgerEntry(type, checkNotNull(parseInr(amount)) { "the form still has errors" }, dateOn(today))
+        LedgerEntry(type, checkNotNull(parseInr(amount)) { "the form still has errors" }, dateOn(today), convertedToEmi = isEmi)
 }
 
 /** Which bill an entry lands on, said before you save it. [mayMove] asks for the calm amber look. */
 data class BillHint(val title: String, val detail: String? = null, val mayMove: Boolean = false)
 
-fun billHint(type: EntryType, date: LocalDate, config: BillingConfig): BillHint {
+fun billHint(type: EntryType, date: LocalDate, config: BillingConfig, turnedIntoEmi: Boolean = false): BillHint {
+    if (turnedIntoEmi && type == EntryType.SPEND) {
+        return BillHint(
+            title = "Not added to your bill as one amount.",
+            detail = "The bank bills it in monthly EMIs instead. Add the EMI from the card's page, if you haven't yet.",
+        )
+    }
     val cycle = cycleFor(date, config)
     val bill = "${cycle.statementDate.format(DAY)} bill, due ${cycle.dueDate.format(DAY)}"
     return when (type) {
