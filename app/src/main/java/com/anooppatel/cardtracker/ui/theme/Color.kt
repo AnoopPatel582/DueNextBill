@@ -27,3 +27,7 @@ val InfoSoft = Color(0xFFE5EDFD)
 // Bank badges on the card tiles
 val SbiBlue = Color(0xFF1E3A8A)
 val IciciRust = Color(0xFF9A3412)
+
+
+// Only for the background of buttons that delete something for good. Never for bills or warnings.
+val Danger = Color(0xFFC62828)
