@@ -112,6 +112,7 @@ class AddEntryViewModel @Inject constructor(
                         amountPaise = entry.amount.value,
                         date = entry.date,
                         description = toSave.note.trim(),
+                        convertedToEmi = entry.convertedToEmi,
                         // "Billed later" belongs to the day it was made; a new day is billed by itself
                         postedDate = before.postedDate.takeIf { entry.date == before.date },
                     ),
@@ -139,6 +140,7 @@ private fun LedgerEntryEntity.toForm() = EntryForm(
     cardId = cardId,
     date = date,
     note = description,
+    turnedIntoEmi = convertedToEmi,
 )
 
 /**

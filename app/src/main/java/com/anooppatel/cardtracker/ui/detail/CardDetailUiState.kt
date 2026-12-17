@@ -111,7 +111,11 @@ private fun rowOf(entry: LedgerEntryEntity, config: BillingConfig): EntryRow {
     val detail = buildList {
         add(entry.date.format(DAY))
         if (entry.description.isNotBlank() && entry.type != EntryType.SPEND) add(entry.type.label)
-        entry.postedDate?.let { add("on the ${cycleFor(it, config).statementDate.format(DAY)} bill") }
+        if (entry.convertedToEmi) {
+            add("Turned into EMI") // its amount is billed as the EMI lines, not as one spend
+        } else {
+            entry.postedDate?.let { add("on the ${cycleFor(it, config).statementDate.format(DAY)} bill") }
+        }
     }
     return EntryRow(
         id = entry.id,

@@ -124,4 +124,22 @@ class CardDetailUiStateTest {
     fun `a card with nothing added says only what goes`() {
         stateOn(day(12, 20), emptyList()).deleteWarning shouldBe "This removes SBI Card and its statement totals. You can't undo this."
     }
+
+
+    @Test
+    fun `a spend turned into EMI is listed as one, and only its EMI line is billed`() {
+        val phone = entry(6, EntryType.SPEND, 2549, day(12, 10), "Phone").copy(convertedToEmi = true)
+        val emi = EmiPlanEntity(9, 1, "Phone", day(1, 8, 2027), 12, monthlyPaise = 23_852)
+
+        val state = stateOn(day(12, 20), listOf(phone, december[0]), emis = listOf(emi))
+
+        state.entries.last() shouldBe EntryRow(6, "Phone", "10 Dec · Turned into EMI", "₹2,549.00")
+        state.nextBill!!.lines shouldContainExactly listOf(
+            Line("From last bill", "₹2,957.00"),
+            Line("Paid", "₹0.00"),
+            Line("Spends and fees", "₹450.00"),
+            Line("Refunds", "₹0.00"),
+            Line("EMI", "₹238.52"),
+        )
+    }
 }

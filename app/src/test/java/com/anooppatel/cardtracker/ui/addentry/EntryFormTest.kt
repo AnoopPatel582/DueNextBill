@@ -76,4 +76,17 @@ class EntryFormTest {
         dayLabel(day(12, 12), today) shouldBe "Yesterday, 12 Dec"
         dayLabel(day(12, 10), today) shouldBe "Thu, 10 Dec"
     }
+
+    @Test
+    fun `a spend turned into EMI is saved that way, and says it isn't billed as one amount`() {
+        val phone = EntryForm(amount = "2549.39", date = day(12, 10), turnedIntoEmi = true)
+
+        phone.toEntry(today) shouldBe LedgerEntry(EntryType.SPEND, Paise.ofRupees(2549, 39), day(12, 10), convertedToEmi = true)
+        phone.copy(type = EntryType.PAYMENT).toEntry(today).convertedToEmi shouldBe false // only a spend can be
+        billHint(EntryType.SPEND, day(12, 10), sbiConfig, turnedIntoEmi = true) shouldBe BillHint(
+            title = "Not added to your bill as one amount.",
+            detail = "The bank bills it in monthly EMIs instead. Add the EMI from the card's page, if you haven't yet.",
+        )
+        billHint(EntryType.PAYMENT, day(12, 13), sbiConfig, turnedIntoEmi = true) shouldBe BillHint("Pays your 8 Dec bill, due 28 Dec.")
+    }
 }
