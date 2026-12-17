@@ -3,17 +3,22 @@ package com.anooppatel.cardtracker.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.anooppatel.cardtracker.ui.addcard.AddCardScreen
 import com.anooppatel.cardtracker.ui.addentry.AddEntryScreen
+import com.anooppatel.cardtracker.ui.addentry.EditEntry
+import com.anooppatel.cardtracker.ui.detail.CardDetail
+import com.anooppatel.cardtracker.ui.detail.CardDetailScreen
 import com.anooppatel.cardtracker.ui.home.HomeScreen
 import com.anooppatel.cardtracker.ui.statement.StatementTotal
 import com.anooppatel.cardtracker.ui.statement.StatementTotalScreen
 import kotlinx.serialization.Serializable
 
-// The app's screens, like routes in a web app. A screen that needs an id is a data class, like StatementTotal.
+// The app's screens, like routes in a web app. A screen that needs an id is a data class, like CardDetail.
 @Serializable
 private data object Home
 
@@ -37,6 +42,7 @@ fun AppNavigation() {
                 onAddCard = { nav.navigate(AddCard) { launchSingleTop = true } },
                 onAddEntry = { nav.navigate(AddEntry) { launchSingleTop = true } },
                 onAddStatement = { cardId -> nav.navigate(StatementTotal(cardId)) { launchSingleTop = true } },
+                onOpenCard = { cardId -> nav.navigate(CardDetail(cardId)) { launchSingleTop = true } },
                 justAdded = justAdded,
                 onJustAddedShown = { results[JUST_ADDED] = null },
             )
@@ -51,10 +57,26 @@ fun AppNavigation() {
                 nav.popBackStack<Home>(inclusive = false)
             })
         }
+        composable<CardDetail> {
+            CardDetailScreen(
+                onBack = { nav.popBackStack<Home>(inclusive = false) },
+                onAddStatement = { cardId -> nav.navigate(StatementTotal(cardId)) { launchSingleTop = true } },
+                onEditEntry = { entryId -> nav.navigate(EditEntry(entryId)) { launchSingleTop = true } },
+            )
+        }
+        composable<EditEntry> {
+            AddEntryScreen(onDone = { nav.leave<EditEntry>() })
+        }
         composable<StatementTotal> {
-            StatementTotalScreen(onDone = { nav.popBackStack<Home>(inclusive = false) })
+            // Back to where you came from: Home or the card's detail
+            StatementTotalScreen(onDone = { nav.leave<StatementTotal>() })
         }
     }
+}
+
+/** Goes back one screen, but only from [T]: if it's called twice, the second time does nothing. */
+private inline fun <reified T : Any> NavController.leave() {
+    if (currentBackStackEntry?.destination?.hasRoute<T>() == true) popBackStack()
 }
 
 private const val JUST_ADDED = "justAdded"

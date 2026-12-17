@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,6 +78,8 @@ fun AddEntryScreen(onDone: (JustAdded?) -> Unit, viewModel: AddEntryViewModel = 
         onEdit = viewModel::edit,
         onSave = viewModel::save,
         onClose = { onDone(null) },
+        editing = viewModel.isEditing,
+        onDelete = viewModel::delete,
     )
 }
 
@@ -88,14 +92,17 @@ fun AddEntryScreen(
     onEdit: (EntryForm) -> Unit,
     onSave: () -> Unit,
     onClose: () -> Unit,
+    editing: Boolean = false,
+    onDelete: () -> Unit = {},
 ) {
+    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     val card = form.card(cards)
     val day = form.dateOn(today)
     Scaffold { innerPadding ->
         Column(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding).imePadding()) {
             Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_close), contentDescription = "Close") }
-                Text("Add entry", style = MaterialTheme.typography.headlineSmall)
+                Text(if (editing) "Edit entry" else "Add entry", style = MaterialTheme.typography.headlineSmall)
             }
             Column(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -117,6 +124,13 @@ fun AddEntryScreen(
                 }
                 NoteField(form.note) { onEdit(form.copy(note = it)) }
                 if (card != null && errors[EntryField.DATE] == null) HintBox(billHint(form.type, day, card.config))
+                if (editing) {
+                    TextButton(
+                        onClick = { confirmingDelete = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    ) { Text("Delete entry") }
+                }
             }
             Button(
                 onClick = onSave,
@@ -124,6 +138,20 @@ fun AddEntryScreen(
                 shape = RoundedCornerShape(16.dp),
             ) { Text("Save") }
         }
+    }
+    if (confirmingDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmingDelete = false },
+            title = { Text("Delete this entry?") },
+            text = { Text("Your bills will be counted without it. You can't undo this.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmingDelete = false
+                    onDelete()
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { confirmingDelete = false }) { Text("Keep") } },
+        )
     }
 }
 

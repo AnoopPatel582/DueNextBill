@@ -1,5 +1,6 @@
 package com.anooppatel.cardtracker.ui.home
 
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -94,7 +95,7 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `with a card, the Add button opens the entry form`() {
+    fun `with a card, the Add entry button opens the form, and says so to TalkBack`() {
         var opened = 0
         compose.setContent {
             DueNextBillTheme {
@@ -102,7 +103,8 @@ class HomeScreenTest {
             }
         }
 
-        compose.onNodeWithText("Add", useUnmergedTree = true).performClick()
+        // The merged tree is what TalkBack reads: the button itself must say what it does
+        compose.onNodeWithText("Add entry").assertHasClickAction().performClick()
 
         opened shouldBe 1
     }
@@ -121,6 +123,21 @@ class HomeScreenTest {
 
         opened shouldBe 7
     }
+
+    @Test
+    fun `tapping a card opens its detail`() {
+        var opened: Long? = null
+        compose.setContent {
+            DueNextBillTheme {
+                HomeScreen(HomeUiState("Sun, 13 Dec", null, listOf(paidTile.copy(id = 4))), onAddCard = {}, onOpenCard = { opened = it })
+            }
+        }
+
+        compose.onNodeWithText("SBI Card").performClick()
+
+        opened shouldBe 4
+    }
+
 
     private val paidTile = CardTile(
         id = 1,

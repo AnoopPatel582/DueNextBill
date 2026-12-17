@@ -24,7 +24,11 @@ data class StatementForm(
     val billedLater: Set<Long>? = null,
 ) : Serializable {
 
-    fun dateIn(dates: List<LocalDate>): LocalDate? = date?.takeIf { it in dates } ?: dates.firstOrNull()
+    /** The chosen date. By default the first statement newer than your last total, or else that total, to correct it. */
+    fun dateIn(dates: List<LocalDate>, anchorDate: LocalDate?): LocalDate? =
+        date?.takeIf { it in dates }
+            ?: dates.firstOrNull { anchorDate == null || it.isAfter(anchorDate) }
+            ?: dates.firstOrNull()
 
     /** The ticked spends among [near]. */
     fun ticked(near: List<LedgerEntryEntity>): Set<Long> {
@@ -89,7 +93,7 @@ data class NearSpend(val id: Long, val text: String, val date: String, val ticke
 fun statementUiState(ledger: CardLedger, form: StatementForm, today: LocalDate): StatementUiState {
     val config = ledger.card.billingConfig()
     val dates = statementDates(config, ledger.anchor?.statementDate, today)
-    val date = form.dateIn(dates)
+    val date = form.dateIn(dates, ledger.anchor?.statementDate)
     val near = date?.let(ledger::spendsNear).orEmpty()
     val ticked = form.ticked(near)
     val total = parseInr(form.total)

@@ -295,4 +295,43 @@ class CardRepositoryTest {
         stored.estimate(day(1, 8, 2027), billedLater = setOf(swiggy)) shouldBe rs(450)
         stored.estimate(day(12, 8), billedLater = emptySet()).shouldBeNull()
     }
+
+    @Test
+    fun `an entry can be changed, and the bill follows`() = runTest {
+        val repo = repositoryOn(day(12, 13))
+        val id = repo.addCard(sbi, StatementAnchor(day(12, 8), rs(2957)))
+        val swiggy = repo.addEntry(id, spend(rs(450), day(12, 10)), description = "Swiggy")
+
+        repo.updateEntry(repo.entry(swiggy)!!.copy(amountPaise = 50_000, description = "Zomato"))
+
+        repo.entry(swiggy)!!.description shouldBe "Zomato"
+        repo.observeOverview(id).first()!!.summary!!.nextBillSoFar.charges shouldBe rs(500)
+    }
+
+    @Test
+    fun `an impossible change is rejected`() = runTest {
+        val repo = repositoryOn(day(12, 13))
+        val id = repo.addCard(sbi, StatementAnchor(day(12, 8), rs(2957)))
+        val swiggy = repo.addEntry(id, spend(rs(450), day(12, 10)))
+
+        shouldThrow<IllegalArgumentException> { repo.updateEntry(repo.entry(swiggy)!!.copy(amountPaise = 0)) }
+
+        repo.entry(swiggy)!!.amountPaise shouldBe 45_000
+    }
+
+    @Test
+    fun `deleting a card deletes everything stored for it, and nothing else`() = runTest {
+        val repo = repositoryOn(day(12, 13))
+        val sbiId = repo.addCard(sbi, StatementAnchor(day(12, 8), rs(2957)))
+        val iciciId = repo.addCard(icici, StatementAnchor(day(11, 16), rs(800)))
+        val swiggy = repo.addEntry(sbiId, spend(rs(450), day(12, 10)))
+        repo.addEntry(iciciId, spend(rs(300), day(12, 10)))
+
+        repo.deleteCard(sbiId)
+
+        repo.observeOverview(sbiId).first().shouldBeNull()
+        repo.entry(swiggy).shouldBeNull()
+        repo.observeAllOverviews().first().map { it.card.id } shouldBe listOf(iciciId)
+        repo.observeEntries(iciciId).first().size shouldBe 1
+    }
 }

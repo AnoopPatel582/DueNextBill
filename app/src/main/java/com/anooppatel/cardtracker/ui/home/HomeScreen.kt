@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,10 +65,11 @@ fun HomeScreen(
     justAdded: JustAdded?,
     onJustAddedShown: () -> Unit,
     onAddStatement: (cardId: Long) -> Unit,
+    onOpenCard: (cardId: Long) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    HomeScreen(state, onAddCard, onAddEntry, justAdded, viewModel::undo, onJustAddedShown, onAddStatement)
+    HomeScreen(state, onAddCard, onAddEntry, justAdded, viewModel::undo, onJustAddedShown, onAddStatement, onOpenCard)
 }
 
 @Composable
@@ -78,6 +81,7 @@ fun HomeScreen(
     onUndo: (entryId: Long) -> Unit = {},
     onJustAddedShown: () -> Unit = {},
     onAddStatement: (cardId: Long) -> Unit = {},
+    onOpenCard: (cardId: Long) -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     // Says what was just added, with a way to take it back. Shown once: then Home forgets it.
@@ -91,13 +95,16 @@ fun HomeScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (!state?.cards.isNullOrEmpty()) {
+                // The plain version, with the text as normal content: the animated one hides "Add" from TalkBack
                 ExtendedFloatingActionButton(
                     onClick = onAddEntry,
-                    icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
-                    text = { Text("Add") },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                )
+                ) {
+                    Icon(painterResource(R.drawable.ic_add), contentDescription = null)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Add entry")
+                }
             }
         },
     ) { innerPadding ->
@@ -116,7 +123,7 @@ fun HomeScreen(
         ) {
             item { Header(state.today) }
             state.banner?.let { banner -> item { SummaryBanner(banner) } }
-            items(state.cards, key = { it.id }) { CardTileView(it, onAddStatement) }
+            items(state.cards, key = { it.id }) { CardTileView(it, onOpenCard, onAddStatement) }
             item {
                 TextButton(onClick = onAddCard, modifier = Modifier.fillMaxWidth()) { Text("Add another card") }
             }
@@ -151,8 +158,9 @@ private fun SummaryBanner(banner: Banner) {
 }
 
 @Composable
-private fun CardTileView(tile: CardTile,onAddStatement: (cardId: Long) -> Unit) {
+private fun CardTileView(tile: CardTile, onOpen: (cardId: Long) -> Unit, onAddStatement: (cardId: Long) -> Unit) {
     Surface(
+        onClick = { onOpen(tile.id) },
         modifier = Modifier.fillMaxWidth(),
         shape = TileShape,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -197,13 +205,9 @@ private fun BankBadge(bank: String) {
     }
 }
 
+/** A small rounded label. Its colours come from its tone, unless you pass others. */
 @Composable
-private fun StatusChip(chip: Chip) {
-    val (background, content) = when (chip.tone) {
-        Tone.GOOD -> OkSoft to Ok
-        Tone.NEUTRAL -> BrandSoft to BrandDeep
-        Tone.ATTENTION -> WarnSoft to Warn
-    }
+internal fun StatusChip(chip: Chip, background: Color = chip.tone.background, content: Color = chip.tone.content) {
     Surface(shape = RoundedCornerShape(50), color = background, contentColor = content) {
         Text(
             text = chip.text,
@@ -241,6 +245,20 @@ private fun Notes(notes: List<String>) {
         }
     }
 }
+
+private val Tone.background: Color
+    get() = when (this) {
+        Tone.GOOD -> OkSoft
+        Tone.NEUTRAL -> BrandSoft
+        Tone.ATTENTION -> WarnSoft
+    }
+
+private val Tone.content: Color
+    get() = when (this) {
+        Tone.GOOD -> Ok
+        Tone.NEUTRAL -> BrandDeep
+        Tone.ATTENTION -> Warn
+    }
 
 private val TileShape = RoundedCornerShape(20.dp)
 

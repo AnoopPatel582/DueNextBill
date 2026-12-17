@@ -6,6 +6,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -17,6 +19,7 @@ import com.anooppatel.cardtracker.engine.Paise
 import com.anooppatel.cardtracker.engine.StatementAnchor
 import com.anooppatel.cardtracker.ui.JustAdded
 import com.anooppatel.cardtracker.ui.theme.DueNextBillTheme
+import com.anooppatel.cardtracker.engine.LedgerEntry
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.first
@@ -69,14 +72,16 @@ class AddEntryScreenTest {
         )
     }
 
-    private fun show() {
-        val viewModel = AddEntryViewModel(repository, clock, SavedStateHandle())
+    /** Opens the form to add an entry, or with [entryId], to change that one. */
+    private fun show(entryId: Long? = null) {
+        val route = if (entryId == null) SavedStateHandle() else SavedStateHandle(mapOf("entryId" to entryId))
+        val viewModel = AddEntryViewModel(repository, clock, route)
         compose.setContent {
             DueNextBillTheme { AddEntryScreen(onDone = { if (it == null) closed = true else result = it }, viewModel = viewModel) }
         }
         compose.waitUntil(5_000) {
             compose.waitForIdle() // lets the main thread pick up the database's answer
-            runCatching { compose.onNodeWithText("Add entry").assertExists() }.isSuccess
+            runCatching { compose.onNodeWithText(if (entryId == null) "Add entry" else "Edit entry").assertExists() }.isSuccess
         }
     }
 
@@ -142,6 +147,46 @@ class AddEntryScreenTest {
         compose.onNodeWithContentDescription("Close").performClick()
 
         closed shouldBe true
+        entries(sbiId).shouldBeEmpty()
+    }
+    private fun addSwiggy() = runBlocking {
+        repository.addEntry(sbiId, LedgerEntry(EntryType.SPEND, Paise.ofRupees(450, 50), LocalDate.of(2026, 12, 10)), "Swiggy")
+    }
+
+    @Test
+    fun `an entry opens filled in, and a change is saved to it`() {
+        val id = addSwiggy()
+        show(entryId = id)
+        compose.onNodeWithText("450.50").assertIsDisplayed()
+        compose.onNodeWithText("Swiggy").assertIsDisplayed()
+
+        compose.onNodeWithText("450.50").performTextReplacement("500")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            result != null
+        }
+
+        result!!.message shouldBe "Spend of ₹500.00 saved"
+        val saved = entries(sbiId).single()
+        saved.id shouldBe id
+        saved.amountPaise shouldBe 50_000
+        saved.date shouldBe LocalDate.of(2026, 12, 10)
+    }
+
+    @Test
+    fun `an entry can be deleted, after asking`() {
+        val id = addSwiggy()
+        show(entryId = id)
+
+        compose.onNodeWithText("Delete entry").performScrollTo().performClick()
+        compose.onNodeWithText("Delete this entry?").assertIsDisplayed()
+        compose.onNodeWithText("Delete").performClick()
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            result != null
+        }
+
         entries(sbiId).shouldBeEmpty()
     }
 }

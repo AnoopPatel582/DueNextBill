@@ -101,6 +101,18 @@ class CardRepository(private val db: AppDatabase, private val clock: Clock = Clo
     /** Removes an entry by the id [addEntry] returned. Does nothing if it's already gone. */
     suspend fun deleteEntry(id: Long) = ledger.deleteEntryById(id)
 
+    /** One entry, or null if it's gone. */
+    suspend fun entry(id: Long): LedgerEntryEntity? = ledger.entryById(id)
+
+    /** Saves changes to an entry. [toEngine] checks it first, so an impossible entry is never stored. */
+    suspend fun updateEntry(entry: LedgerEntryEntity) {
+        entry.toEngine()
+        ledger.updateEntries(listOf(entry))
+    }
+
+    /** Deletes a card with everything stored for it. This can't be undone. */
+    suspend fun deleteCard(id: Long) = cards.deleteById(id)
+
     suspend fun addInstallments(cardId: Long, installments: List<EmiInstallment>) =
         ledger.insertInstallments(installments.map { it.toEntity(cardId) })
 
