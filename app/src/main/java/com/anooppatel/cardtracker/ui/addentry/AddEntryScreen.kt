@@ -17,8 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,6 +56,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anooppatel.cardtracker.R
 import com.anooppatel.cardtracker.engine.BillingConfig
 import com.anooppatel.cardtracker.engine.EntryType
+import com.anooppatel.cardtracker.ui.DeleteButton
+import com.anooppatel.cardtracker.ui.DeleteDialog
 import com.anooppatel.cardtracker.ui.FormField
 import com.anooppatel.cardtracker.ui.JustAdded
 import com.anooppatel.cardtracker.ui.addcard.amount
@@ -125,11 +125,7 @@ fun AddEntryScreen(
                 NoteField(form.note) { onEdit(form.copy(note = it)) }
                 if (card != null && errors[EntryField.DATE] == null) HintBox(billHint(form.type, day, card.config))
                 if (editing) {
-                    TextButton(
-                        onClick = { confirmingDelete = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) { Text("Delete entry") }
+                    DeleteButton("Delete entry", onClick = { confirmingDelete = true }, modifier = Modifier.fillMaxWidth())
                 }
             }
             Button(
@@ -140,17 +136,14 @@ fun AddEntryScreen(
         }
     }
     if (confirmingDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmingDelete = false },
-            title = { Text("Delete this entry?") },
-            text = { Text("Your bills will be counted without it. You can't undo this.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmingDelete = false
-                    onDelete()
-                }) { Text("Delete") }
+        DeleteDialog(
+            title = "Delete this entry?",
+            message = "Your bills will be counted without it. You can't undo this.",
+            onDelete = {
+                confirmingDelete = false
+                onDelete()
             },
-            dismissButton = { TextButton(onClick = { confirmingDelete = false }) { Text("Keep") } },
+            onKeep = { confirmingDelete = false },
         )
     }
 }

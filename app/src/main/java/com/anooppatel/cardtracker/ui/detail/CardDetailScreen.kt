@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,7 +19,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anooppatel.cardtracker.R
+import com.anooppatel.cardtracker.ui.DeleteButton
+import com.anooppatel.cardtracker.ui.DeleteDialog
 import com.anooppatel.cardtracker.ui.home.Chip
 import com.anooppatel.cardtracker.ui.home.StatusChip
 import com.anooppatel.cardtracker.ui.home.Tone
@@ -85,26 +84,19 @@ fun CardDetailScreen(
             state.lastBill?.let { item { LastBillCard(it, state.statementAction, onAddStatement) } }
             item { EntriesCard(state.entriesTitle, state.entries, onEditEntry) }
             item {
-                TextButton(
-                    onClick = { confirming = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text("Delete card") }
+                DeleteButton("Delete card", onClick = { confirming = true }, modifier = Modifier.fillMaxWidth())
             }
         }
     }
     if (confirming) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text("Delete ${state.name}?") },
-            text = { Text(state.deleteWarning) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirming = false
-                    onDeleteCard()
-                }) { Text("Delete") }
+        DeleteDialog(
+            title = "Delete ${state.name}?",
+            message = state.deleteWarning,
+            onDelete = {
+                confirming = false
+                onDeleteCard()
             },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Keep") } },
+            onKeep = { confirming = false },
         )
     }
 }

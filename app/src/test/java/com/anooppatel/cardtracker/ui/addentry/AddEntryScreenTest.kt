@@ -181,6 +181,11 @@ class AddEntryScreenTest {
 
         compose.onNodeWithText("Delete entry").performScrollTo().performClick()
         compose.onNodeWithText("Delete this entry?").assertIsDisplayed()
+        compose.onNodeWithText("Keep").performClick() // changed your mind: nothing happens
+        compose.onNodeWithText("Delete this entry?").assertDoesNotExist()
+        entries(sbiId).size shouldBe 1
+
+        compose.onNodeWithText("Delete entry").performScrollTo().performClick()
         compose.onNodeWithText("Delete").performClick()
         compose.waitUntil(5_000) {
             compose.waitForIdle()
