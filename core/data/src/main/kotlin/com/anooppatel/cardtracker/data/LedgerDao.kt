@@ -41,6 +41,23 @@ interface LedgerDao {
     @Query("SELECT * FROM emi_installments WHERE card_id = :cardId ORDER BY bill_date, id")
     fun observeInstallments(cardId: Long): Flow<List<EmiInstallmentEntity>>
 
+    @Insert
+    suspend fun insertPlan(plan: EmiPlanEntity): Long
+
+    @Update
+    suspend fun updatePlan(plan: EmiPlanEntity)
+
+    @Query("DELETE FROM emi_plans WHERE id = :id")
+    suspend fun deletePlanById(id: Long)
+
+    @Query("SELECT * FROM emi_plans WHERE id = :id")
+    suspend fun planById(id: Long): EmiPlanEntity?
+
+    /** A card's EMIs, oldest first. */
+    @Query("SELECT * FROM emi_plans WHERE card_id = :cardId ORDER BY first_bill, id")
+    fun observePlans(cardId: Long): Flow<List<EmiPlanEntity>>
+
+
     /** Saves a statement total. If the card already has one for that date, it is replaced. */
     @Upsert
     suspend fun upsertAnchor(anchor: StatementAnchorEntity)

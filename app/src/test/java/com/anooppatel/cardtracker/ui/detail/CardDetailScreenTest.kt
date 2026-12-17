@@ -15,6 +15,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.anooppatel.cardtracker.data.AppDatabase
 import com.anooppatel.cardtracker.data.CardEntity
 import com.anooppatel.cardtracker.data.CardRepository
+import com.anooppatel.cardtracker.engine.EmiPlan
 import com.anooppatel.cardtracker.engine.EntryType
 import com.anooppatel.cardtracker.engine.LedgerEntry
 import com.anooppatel.cardtracker.engine.Paise
@@ -52,6 +53,8 @@ class CardDetailScreenTest {
     private var back = false
     private var editing: Long? = null
     private var statementFor: Long? = null
+    private var emiFor: Long? = null
+    private var editingEmi: Long? = null
 
     @Before
     fun setUp() = runBlocking {
@@ -78,6 +81,8 @@ class CardDetailScreenTest {
                     onBack = { back = true },
                     onAddStatement = { statementFor = it },
                     onEditEntry = { editing = it },
+                    onAddEmi = { emiFor = it },
+                    onEditEmi = { editingEmi = it },
                     viewModel = viewModel,
                 )
             }
@@ -113,6 +118,19 @@ class CardDetailScreenTest {
         compose.onNodeWithText("Change the 8 Dec statement total").performScrollTo().performClick()
 
         statementFor shouldBe sbiId
+    }
+
+    @Test
+    fun `EMIs are listed, and can be added or opened from here`() {
+        val emiId = runBlocking { repository.addEmi(sbiId, EmiPlan(LocalDate.of(2026, 11, 8), 12, Paise.ofRupees(238, 52)), "Phone") }
+        show()
+
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Add EMI"))
+        compose.onNodeWithText("Add EMI").performClick()
+        compose.onNodeWithText("Phone").performClick()
+
+        emiFor shouldBe sbiId
+        editingEmi shouldBe emiId
     }
 
     @Test

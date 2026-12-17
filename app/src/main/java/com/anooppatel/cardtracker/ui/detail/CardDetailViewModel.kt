@@ -34,8 +34,12 @@ class CardDetailViewModel @Inject constructor(
 
     /** Null while loading, and once the card is deleted. */
     val state: StateFlow<CardDetailUiState?> =
-        combine(repository.observeOverview(cardId), repository.observeEntries(cardId)) { overview, entries ->
-            overview?.let { cardDetailUiState(it, entries, LocalDate.now(clock)) }
+        combine(
+            repository.observeOverview(cardId),
+            repository.observeEntries(cardId),
+            repository.observeEmis(cardId),
+        ) { overview, entries, emis ->
+            overview?.let { cardDetailUiState(it, entries, LocalDate.now(clock), emis) }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialValue = null)
 
     /** Set once the card is deleted, so the screen can close. */

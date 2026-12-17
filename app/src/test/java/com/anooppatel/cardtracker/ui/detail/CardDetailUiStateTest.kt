@@ -2,12 +2,14 @@ package com.anooppatel.cardtracker.ui.detail
 
 import com.anooppatel.cardtracker.data.CardEntity
 import com.anooppatel.cardtracker.data.CardOverview
+import com.anooppatel.cardtracker.data.EmiPlanEntity
 import com.anooppatel.cardtracker.data.LedgerEntryEntity
 import com.anooppatel.cardtracker.engine.EntryType
 import com.anooppatel.cardtracker.engine.Paise
 import com.anooppatel.cardtracker.engine.StatementAnchor
 import com.anooppatel.cardtracker.engine.amountThatMayMove
 import com.anooppatel.cardtracker.engine.cardSummary
+import com.anooppatel.cardtracker.ui.emi.EmiRow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.Test
@@ -23,9 +25,15 @@ class CardDetailUiStateTest {
     private fun entry(id: Long, type: EntryType, rupees: Long, date: LocalDate, note: String = "", posted: LocalDate? = null) =
         LedgerEntryEntity(id, 1, type, rupees * 100, date, description = note, postedDate = posted)
 
-    private fun stateOn(today: LocalDate, entries: List<LedgerEntryEntity>, anchor: StatementAnchor = dec8): CardDetailUiState {
+    private fun stateOn(
+        today: LocalDate,
+        entries: List<LedgerEntryEntity>,
+        anchor: StatementAnchor = dec8,
+        emis: List<EmiPlanEntity> = emptyList(),
+    ): CardDetailUiState {
         val engine = entries.map { it.toEngine() }
-        val summary = cardSummary(anchor, sbi.billingConfig(), engine, emptyList(), today)
+        val lines = emis.flatMap { it.toEngine().installments(sbi.billingConfig()) }
+        val summary = cardSummary(anchor, sbi.billingConfig(), engine, lines, today)
         val overview = CardOverview(
             card = sbi,
             summary = summary,
@@ -34,7 +42,7 @@ class CardDetailUiStateTest {
             lastBillIsEstimate = summary.lastStatement.cycle.statementDate != anchor.statementDate,
             anchorDate = anchor.statementDate,
         )
-        return cardDetailUiState(overview, entries, today)
+        return cardDetailUiState(overview, entries, today, emis)
     }
 
     private val december = listOf(
@@ -99,5 +107,21 @@ class CardDetailUiStateTest {
         state.lastBill!!.title shouldBe "8 Jan bill · our estimate"
         state.lastBill!!.detail shouldBe "₹750.00 left to pay · due 28 Jan"
         state.statementAction shouldBe "Add the 8 Jan statement total"
+    }
+    @Test
+    fun `an EMI shows in the bill's lines and in the card's list, and deleting the card mentions it`() {
+        val phone = EmiPlanEntity(9, 1, "Phone", day(11, 8), 12, monthlyPaise = 23_852, firstMonthPaise = 26_459)
+
+        val state = stateOn(day(12, 20), december.take(2), emis = listOf(phone))
+
+        state.nextBill!!.lines.last() shouldBe Line("EMI", "₹238.52")
+        state.emis shouldContainExactly listOf(EmiRow(9, "Phone", "₹238.52 a month · 8 Nov 2026 to 8 Oct 2027", "10 bills left"))
+        state.deleteWarning shouldBe
+                "This removes SBI Card, its statement totals, the 2 entries and the 1 EMI you added. You can't undo this."
+    }
+
+    @Test
+    fun `a card with nothing added says only what goes`() {
+        stateOn(day(12, 20), emptyList()).deleteWarning shouldBe "This removes SBI Card and its statement totals. You can't undo this."
     }
 }

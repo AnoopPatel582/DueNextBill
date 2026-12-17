@@ -6,6 +6,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.anooppatel.cardtracker.engine.EmiInstallment
+import com.anooppatel.cardtracker.engine.EmiPlan
 import com.anooppatel.cardtracker.engine.EntryType
 import com.anooppatel.cardtracker.engine.LedgerEntry
 import com.anooppatel.cardtracker.engine.Paise
@@ -53,6 +54,28 @@ data class EmiInstallmentEntity(
     fun toEngine(): EmiInstallment =
         EmiInstallment(billDate, Paise(principalPaise), Paise(interestPaise), Paise(taxPaise))
 }
+/**
+ * An EMI you entered: the same amount every month for [months] statements from [firstBill]. See [EmiPlan].
+ * Its monthly lines aren't stored: they are worked out from this row whenever the bills are counted.
+ */
+@Entity(
+    tableName = "emi_plans",
+    foreignKeys = [ForeignKey(CardEntity::class, ["id"], ["card_id"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("card_id")],
+)
+data class EmiPlanEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "card_id") val cardId: Long,
+    /** What it's for, like "Phone", for you to recognise it. The engine ignores it. */
+    val name: String = "",
+    @ColumnInfo(name = "first_bill") val firstBill: LocalDate,
+    val months: Int,
+    @ColumnInfo(name = "monthly_paise") val monthlyPaise: Long,
+    /** Set when the first EMI was a different amount. */
+    @ColumnInfo(name = "first_month_paise") val firstMonthPaise: Long? = null,
+) {
+    fun toEngine(): EmiPlan = EmiPlan(firstBill, months, Paise(monthlyPaise), firstMonthPaise?.let(::Paise))
+}
 
 /**
  * An official statement total. See [StatementAnchor].
@@ -90,6 +113,17 @@ fun EmiInstallment.toEntity(cardId: Long): EmiInstallmentEntity =
         interestPaise = interest.value,
         taxPaise = tax.value,
     )
+
+fun EmiPlan.toEntity(cardId: Long, name: String = ""): EmiPlanEntity =
+    EmiPlanEntity(
+        cardId = cardId,
+        name = name,
+        firstBill = firstBill,
+        months = months,
+        monthlyPaise = monthly.value,
+        firstMonthPaise = firstMonth?.value,
+    )
+
 
 fun StatementAnchor.toEntity(cardId: Long): StatementAnchorEntity =
     StatementAnchorEntity(cardId = cardId, statementDate = statementDate, totalDuePaise = totalDue.value)

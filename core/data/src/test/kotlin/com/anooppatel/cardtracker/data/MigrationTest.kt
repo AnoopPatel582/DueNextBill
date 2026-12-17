@@ -72,4 +72,28 @@ class MigrationTest {
             }
         }
     }
+    @Test
+    fun `version 3 to 4 adds the EMI table and keeps your data`() {
+        helper.createDatabase(3).use { v3 ->
+            v3.execSQL(
+                "INSERT INTO cards (bank, last4, nickname, statement_day, due_offset_days) " +
+                        "VALUES ('SBI', '1111', 'SBI Card', 8, 20)",
+            )
+            v3.execSQL(
+                "INSERT INTO ledger_entries (card_id, type, amount_paise, date, converted_to_emi, description) " +
+                        "VALUES (1, 'SPEND', 45000, 20825, 0, 'Swiggy')",
+            )
+        }
+        helper.runMigrationsAndValidate(4).use { v4 ->
+            v4.prepare("SELECT amount_paise FROM ledger_entries").use { row ->
+                row.step() shouldBe true
+                row.getLong(0) shouldBe 45000
+            }
+            // 20765 is 8 Nov 2026, counted in days since 1970
+            v4.execSQL(
+                "INSERT INTO emi_plans (card_id, name, first_bill, months, monthly_paise, first_month_paise) " +
+                        "VALUES (1, 'Phone', 20765, 12, 23852, 26459)",
+            )
+        }
+    }
 }
