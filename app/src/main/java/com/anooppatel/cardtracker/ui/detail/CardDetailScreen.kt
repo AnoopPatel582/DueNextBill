@@ -87,6 +87,7 @@ fun CardDetailScreen(
             }
             state.nextBill?.let { item { BreakdownCard(it) } }
             state.lastBill?.let { item { LastBillCard(it, state.statementAction, onAddStatement) } }
+            item { EntriesCard(state.entriesTitle, state.entries, onEditEntry) }
             item { EmisCard(state.emis, onAddEmi, onEditEmi) }
             item {
                 DeleteButton("Delete card", onClick = { confirming = true }, modifier = Modifier.fillMaxWidth())
