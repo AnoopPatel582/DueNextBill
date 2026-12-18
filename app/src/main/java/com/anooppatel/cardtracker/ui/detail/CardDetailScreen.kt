@@ -43,6 +43,19 @@ import com.anooppatel.cardtracker.ui.home.Tone
 import com.anooppatel.cardtracker.ui.theme.DueNextBillTheme
 import com.anooppatel.cardtracker.ui.theme.Info
 import com.anooppatel.cardtracker.ui.theme.InfoSoft
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
+import com.anooppatel.cardtracker.data.MAX_NICKNAME_LENGTH
 
 @Composable
 fun CardDetailScreen(
@@ -56,7 +69,7 @@ fun CardDetailScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel.deleted) { if (viewModel.deleted) onBack() }
     val shown = state ?: return
-    CardDetailScreen(shown, onBack, { onAddStatement(shown.id) }, onEditEntry, { onAddEmi(shown.id) }, onEditEmi, viewModel::deleteCard)
+    CardDetailScreen(shown, onBack, { onAddStatement(shown.id) }, onEditEntry, { onAddEmi(shown.id) }, onEditEmi, viewModel::rename, viewModel::deleteCard)
 }
 
 @Composable
@@ -67,9 +80,11 @@ fun CardDetailScreen(
     onEditEntry: (entryId: Long) -> Unit,
     onAddEmi: () -> Unit,
     onEditEmi: (emiId: Long) -> Unit,
+    onRename: (nickname: String) -> Unit,
     onDeleteCard: () -> Unit,
 ) {
     var confirming by rememberSaveable { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
     Scaffold { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
@@ -77,11 +92,26 @@ fun CardDetailScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
+                if (renaming) {
+                    RenameField(
+                        current = state.nickname,
+                        bank = state.bank,
+                        onSave = {
+                            renaming = false
+                            onRename(it)
+                        },
+                        onCancel = { renaming = false },
+                    )
+                    return@item
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back") }
-                    Column {
+                    Column(Modifier.weight(1f)) {
                         Text(state.name, style = MaterialTheme.typography.headlineSmall)
                         Text("•• ${state.last4}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = { renaming = true }) {
+                        Icon(painterResource(R.drawable.ic_edit), contentDescription = "Rename card")
                     }
                 }
             }
@@ -94,6 +124,7 @@ fun CardDetailScreen(
             }
         }
     }
+    BackHandler(enabled = renaming) { renaming = false } // Back while renaming cancels it
     if (confirming) {
         DeleteDialog(
             title = "Delete ${state.name}?",
@@ -232,6 +263,33 @@ private fun EmisCard(emis: List<EmiRow>, onAddEmi: () -> Unit, onEditEmi: (Long)
 }
 
 
+/** Changes the name the app shows for the card, in place of the header. The name starts selected, so typing replaces it. */
+@Composable
+private fun RenameField(current: String, bank: String, onSave: (String) -> Unit, onCancel: () -> Unit) {
+    var name by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(current, selection = TextRange(0, current.length)))
+    }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() } // opens the keyboard straight away
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = if (it.text.length <= MAX_NICKNAME_LENGTH) it else it.copy(text = it.text.take(MAX_NICKNAME_LENGTH)) },
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            label = { Text("Card name") },
+            supportingText = { Text("Leave it empty to show $bank") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { onSave(name.text) }),
+            shape = RoundedCornerShape(12.dp),
+        )
+        Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onCancel) { Text("Cancel") }
+            Button(onClick = { onSave(name.text) }) { Text("Save") }
+        }
+    }
+}
+
 @Preview(name = "Card detail", heightDp = 1000)
 @Composable
 private fun CardDetailPreview() {
@@ -240,6 +298,8 @@ private fun CardDetailPreview() {
             state = CardDetailUiState(
                 id = 1,
                 name = "SBI Card",
+                nickname = "SBI Card",
+                bank = "SBI",
                 last4 = "1111",
                 nextBill = Breakdown(
                     amount = "₹750.00",
@@ -269,6 +329,7 @@ private fun CardDetailPreview() {
             onEditEntry = {},
             onAddEmi = {},
             onEditEmi = {},
+            onRename = {},
             onDeleteCard = {},
         )
     }

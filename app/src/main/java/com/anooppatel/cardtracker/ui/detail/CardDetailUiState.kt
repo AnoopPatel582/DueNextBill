@@ -23,6 +23,9 @@ import java.time.LocalDate
 data class CardDetailUiState(
     val id: Long,
     val name: String,
+    /** The name as saved, to fill in the rename box. Empty when the card shows its bank's name. */
+    val nickname: String,
+    val bank: String,
     val last4: String,
     /** How the next bill adds up. Null until the card has a statement total. */
     val nextBill: Breakdown?,
@@ -61,6 +64,8 @@ fun cardDetailUiState(overview: CardOverview, entries: List<LedgerEntryEntity>, 
     return CardDetailUiState(
         id = card.id,
         name = name,
+        nickname = card.nickname,
+        bank = card.bank,
         last4 = card.last4,
         nextBill = summary?.let { breakdownOf(it.nextBillSoFar, overview.amountThatMayMove) },
         lastBill = summary?.let { lastBillOf(it.lastStatement, overview.lastBillIsEstimate) },

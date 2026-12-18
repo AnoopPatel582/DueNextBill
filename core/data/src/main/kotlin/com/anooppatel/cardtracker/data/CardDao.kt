@@ -17,6 +17,10 @@ interface CardDao {
     @Update
     suspend fun update(card: CardEntity)
 
+    /** Changes only the name you see. The bank, last 4 and billing dates stay as they are. */
+    @Query("UPDATE cards SET nickname = :nickname WHERE id = :id")
+    suspend fun rename(id: Long, nickname: String)
+
     @Query("SELECT * FROM cards WHERE id = :id")
     suspend fun byId(id: Long): CardEntity?
 
