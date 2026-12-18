@@ -27,6 +27,15 @@ fun parseSms(sender: String, body: String, receivedOn: LocalDate): SmsResult {
     return if (CARD.containsMatchIn(text)) SmsResult.Unrecognised(bank) else SmsResult.Ignored(IgnoreReason.NOT_A_CARD)
 }
 
+/**
+ * The sender ids whose SMS the app reads, like "SBICRD". The app asks the phone only for SMS from these,
+ * so your personal messages are never read at all.
+ */
+val CARD_SMS_SENDERS: Set<String> get() = CARD_SENDERS.keys
+
+/** The 6-character sender id inside [sender] ("VM-SBICRD-S" gives "SBICRD"), or null for a phone number. */
+fun smsSenderId(sender: String): String? = header(sender)?.id
+
 /** Bank alerts are a few hundred characters; this leaves plenty of room. */
 private const val MAX_LENGTH = 1_000
 

@@ -3,6 +3,7 @@ package com.anooppatel.cardtracker.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anooppatel.cardtracker.data.CardRepository
+import com.anooppatel.cardtracker.sms.SmsCapture
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -14,7 +15,11 @@ import java.time.LocalDate
 import javax.inject.Inject
 
 @HiltViewModel
-class HomeViewModel @Inject constructor(private val repository: CardRepository, clock: Clock) : ViewModel() {
+class HomeViewModel @Inject constructor(
+    private val repository: CardRepository,
+    private val smsCapture: SmsCapture,
+    clock: Clock,
+) : ViewModel() {
 
     /**
      * Null while the database is opening. Watching stops 5 seconds after the app leaves the screen and
@@ -28,4 +33,7 @@ class HomeViewModel @Inject constructor(private val repository: CardRepository, 
     fun undo(entryId: Long) {
         viewModelScope.launch { repository.deleteEntry(entryId) }
     }
+
+    /** Right after you allow SMS access: reads the card SMS already in the inbox. */
+    fun readSmsInbox() = smsCapture.catchUp()
 }

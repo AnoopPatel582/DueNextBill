@@ -69,7 +69,12 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    HomeScreen(state, onAddCard, onAddEntry, justAdded, viewModel::undo, onJustAddedShown, onAddStatement, onOpenCard)
+    val sms = rememberSmsAccess(onAllowed = viewModel::readSmsInbox)
+    HomeScreen(
+        state, onAddCard, onAddEntry, justAdded, viewModel::undo, onJustAddedShown, onAddStatement, onOpenCard,
+        smsAccess = sms.access,
+        onAllowSms = sms.onAllow,
+    )
 }
 
 @Composable
@@ -82,6 +87,8 @@ fun HomeScreen(
     onJustAddedShown: () -> Unit = {},
     onAddStatement: (cardId: Long) -> Unit = {},
     onOpenCard: (cardId: Long) -> Unit = {},
+    smsAccess: SmsAccess = SmsAccess.ALLOWED,
+    onAllowSms: () -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     // Says what was just added, with a way to take it back. Shown once: then Home forgets it.
@@ -122,6 +129,7 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { Header(state.today) }
+            if (smsAccess != SmsAccess.ALLOWED) item { SmsAccessCard(smsAccess, onAllowSms) }
             state.banner?.let { banner -> item { SummaryBanner(banner) } }
             items(state.cards, key = { it.id }) { CardTileView(it, onOpenCard, onAddStatement) }
             item {

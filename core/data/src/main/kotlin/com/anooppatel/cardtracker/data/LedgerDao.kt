@@ -65,4 +65,8 @@ interface LedgerDao {
     /** The card's most recent official statement, or null before you enter the first one. */
     @Query("SELECT * FROM statement_anchors WHERE card_id = :cardId ORDER BY statement_date DESC LIMIT 1")
     fun observeLatestAnchor(cardId: Long): Flow<StatementAnchorEntity?>
+
+    /** The same, read once. */
+    @Query("SELECT * FROM statement_anchors WHERE card_id = :cardId ORDER BY statement_date DESC LIMIT 1")
+    suspend fun latestAnchor(cardId: Long): StatementAnchorEntity?
 }

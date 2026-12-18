@@ -109,6 +109,39 @@ class HomeScreenTest {
         opened shouldBe 1
     }
 
+    private fun showWithSms(access: SmsAccess, onAllow: () -> Unit = {}) = compose.setContent {
+        DueNextBillTheme {
+            HomeScreen(HomeUiState("Fri, 18 Dec", null, listOf(paidTile)), onAddCard = {}, smsAccess = access, onAllowSms = onAllow)
+        }
+    }
+
+    @Test
+    fun `without SMS access it explains what it reads, and the button asks`() {
+        var asked = 0
+        showWithSms(SmsAccess.ASK) { asked++ }
+
+        compose.onNodeWithText("Add spends from bank SMS").assertIsDisplayed()
+        compose.onNodeWithText("It reads only those banks' SMS", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Allow SMS access").performClick()
+
+        asked shouldBe 1
+    }
+
+    @Test
+    fun `when Android won't ask again, the button leads to Settings`() {
+        showWithSms(SmsAccess.BLOCKED)
+
+        compose.onNodeWithText("SMS access is off", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Open settings").assertIsDisplayed()
+    }
+
+    @Test
+    fun `with SMS access there is nothing to ask`() {
+        showWithSms(SmsAccess.ALLOWED)
+
+        compose.onNodeWithText("Add spends from bank SMS").assertDoesNotExist()
+    }
+
     @Test
     fun `the statement button opens the statement screen for that card`() {
         var opened: Long? = null

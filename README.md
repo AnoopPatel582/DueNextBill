@@ -15,7 +15,7 @@ Personal project, in development.
 | M2 | Data layer (Room, encryption) and CI | ✅ Done (`v0.2.0`) |
 | M3 | Manual-entry app (Compose UI) | ✅ Done |
 | M4 | Bank SMS parsers (SBI Card, ICICI) | ✅ Done |
-| M5 | SMS capture | 🚧 Next |
+| M5 | SMS capture | 🚧 In progress: capture done; review queue next |
 | M6 | Reminder notifications | Planned |
 | M7 | Release | Planned |
 
@@ -55,9 +55,9 @@ closing = opening − payments − credits + charges + EMI
 
 | Module | What it is |
 |---|---|
-| `app` | The Android app (Jetpack Compose UI) |
+| `app` | The Android app (Jetpack Compose UI), and the SMS receiver and inbox reader that hand card SMS to `SmsImporter` |
 | `core/engine` | Pure Kotlin, no Android: money, billing cycles, bills, payment status, reminders |
-| `core/data` | Encrypted Room database (cards, ledger entries, EMI installments, statement totals), schema migrations, and `CardRepository`, which feeds the stored data through the engine and publishes a live overview per card |
+| `core/data` | Encrypted Room database (cards, ledger entries, EMI installments, statement totals), schema migrations, `CardRepository`, which feeds the stored data through the engine and publishes a live overview per card, and `SmsImporter`, which turns card SMS into entries (or keeps them for review) and reads each SMS only once |
 | `core/sms` | Pure Kotlin, no Android: reads one bank SMS into a card event (spend, payment, refund, statement, EMI conversion), tested against a masked corpus of real messages |
 
 ## Tech stack

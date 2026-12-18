@@ -96,4 +96,28 @@ class MigrationTest {
             )
         }
     }
+
+    @Test
+    fun `version 4 to 5 adds the SMS table and keeps your data`() {
+        helper.createDatabase(4).use { v4 ->
+            v4.execSQL(
+                "INSERT INTO cards (bank, last4, nickname, statement_day, due_offset_days) " +
+                        "VALUES ('SBI', '1111', 'SBI Card', 8, 20)",
+            )
+            v4.execSQL(
+                "INSERT INTO ledger_entries (card_id, type, amount_paise, date, converted_to_emi, description) " +
+                        "VALUES (1, 'SPEND', 45000, 20825, 0, 'Swiggy')",
+            )
+        }
+        helper.runMigrationsAndValidate(5).use { v5 ->
+            v5.prepare("SELECT amount_paise FROM ledger_entries").use { row ->
+                row.step() shouldBe true
+                row.getLong(0) shouldBe 45000
+            }
+            v5.execSQL(
+                "INSERT INTO sms_messages (sender, body, sent_at, received_on, dedupe_key, status, card_id, entry_id) " +
+                        "VALUES ('VM-SBICRD-S', 'Rs.450.00 spent', 1790000000000, 20825, 'key', 'SAVED', 1, 1)",
+            )
+        }
+    }
 }
