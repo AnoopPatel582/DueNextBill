@@ -93,6 +93,13 @@ class SmsParserTest {
     }
 
     @Test
+    fun `the app asks the phone only for the card senders`() {
+        CARD_SMS_SENDERS shouldBe setOf("SBICRD", "ICICIT")
+        smsSenderId("vm-sbicrd-s") shouldBe "SBICRD"
+        smsSenderId("+919876543210").shouldBeNull()
+    }
+
+    @Test
     fun `spends, payments and refunds become ledger entries, the rest don't`() {
         val day = LocalDate.of(2026, 10, 12)
         val amount = Paise.ofRupees(100)

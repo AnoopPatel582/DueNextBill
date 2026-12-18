@@ -16,6 +16,7 @@ import androidx.room.TypeConverters
  * 3. ledger_entries.posted_date, for a spend the bank billed a statement later. A new column that may be
  *     empty, so Room writes this migration too.
  * 4. emi_plans, the EMIs you enter. A new table only, so Room writes this migration too.
+ * 5. sms_messages, the card SMS the app has read. A new table only, so Room writes this migration too.
  */
 @Database(
     entities = [
@@ -24,9 +25,15 @@ import androidx.room.TypeConverters
         EmiInstallmentEntity::class,
         StatementAnchorEntity::class,
         EmiPlanEntity::class,
+        SmsMessageEntity::class,
     ],
-    version = 4,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    version = 5,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
+    ],
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -34,4 +41,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun cardDao(): CardDao
 
     abstract fun ledgerDao(): LedgerDao
+
+    abstract fun smsDao(): SmsDao
 }

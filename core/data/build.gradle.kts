@@ -38,6 +38,8 @@ room {
 dependencies {
     // `api`: whoever uses :core:data also sees the engine types it returns.
     api(project(":core:engine"))
+    // Reads bank SMS. Only the importer uses it, so screens never see the parser's types.
+    implementation(project(":core:sms"))
 
     // `api`: AppDatabase extends RoomDatabase, so anyone who sees AppDatabase needs Room too
     api(libs.androidx.room.runtime)

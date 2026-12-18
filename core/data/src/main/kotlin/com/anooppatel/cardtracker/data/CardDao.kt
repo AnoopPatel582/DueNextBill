@@ -36,6 +36,10 @@ interface CardDao {
     @Query("SELECT * FROM cards WHERE id = :id")
     fun observeById(id: Long): Flow<CardEntity?>
 
+    /** All cards, read once. */
+    @Query("SELECT * FROM cards ORDER BY id")
+    suspend fun all(): List<CardEntity>
+
     /** All cards, re-emitted every time the table changes. The home screen will collect this. */
     @Query("SELECT * FROM cards ORDER BY id")
     fun observeAll(): Flow<List<CardEntity>>
