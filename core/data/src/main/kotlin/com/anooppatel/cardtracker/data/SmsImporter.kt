@@ -106,6 +106,13 @@ class SmsImporter(private val db: AppDatabase, private val clock: Clock = Clock.
     }
 
     /**
+     * Forgets the text of SMS older than 180 days: what they said is already in your entries. Kept only for SMS
+     * still waiting for you, which need their text to be understood. Returns how many were emptied.
+     */
+    suspend fun forgetOldText(): Int =
+        messages.clearBodies(before = clock.instant().minus(KEEP_TEXT_FOR).toEpochMilli())
+
+    /**
      * Looks again at the SMS that waited for a card you hadn't added, oldest first. Call it after adding a card:
      * its spends are then saved like any other, and its statements wait for you on the right card.
      */
@@ -177,6 +184,9 @@ class SmsImporter(private val db: AppDatabase, private val clock: Clock = Clock.
         /** A bank may date an SMS a day or two off from the day you typed in, and SBI's second payment SMS can lag. */
         const val SAME_ENTRY_DAYS = 3L
         val SAME_SMS_WITHIN: Duration = Duration.ofMinutes(2)
+
+        /** How long the text of an SMS is kept: about six statements, enough to check an entry against it. */
+        val KEEP_TEXT_FOR: Duration = Duration.ofDays(180)
 
         /** The same for one SMS however it arrives. Hashed so the index stays small. */
         fun dedupeKey(sms: IncomingSms): String {

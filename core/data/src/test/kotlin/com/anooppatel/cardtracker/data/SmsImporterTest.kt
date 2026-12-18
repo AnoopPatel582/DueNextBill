@@ -212,6 +212,20 @@ class SmsImporterTest {
     }
 
     @Test
+    fun `after 180 days the text of an SMS is forgotten, unless it still waits for you`() = runTest {
+        import(sbiSpend(date = "15/06/26"), at(6, 15)) // 186 days before "today", 18 Dec
+        import("Your SBI Credit Card ending 1111 now has 500 reward points.", at(6, 16)) // waits for you
+        import(sbiSpend(date = "01/10/26"), at(10, 1))
+
+        importer.forgetOldText() shouldBe 1
+
+        messages().map { it.body.isEmpty() } shouldBe listOf(true, false, false)
+        // Still recognised, so reading the inbox again doesn't add it twice
+        import(sbiSpend(date = "15/06/26"), at(6, 15)) shouldBe ImportResult.ALREADY_READ
+        importer.forgetOldText() shouldBe 0
+    }
+
+    @Test
     fun `reading the inbox starts from the newest SMS already read`() = runTest {
         importer.latestSentAt().shouldBeNull()
         import(sbiSpend(), at(10, 1))

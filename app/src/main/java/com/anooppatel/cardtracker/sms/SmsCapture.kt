@@ -65,6 +65,7 @@ class SmsCapture @Inject constructor(
             try {
                 val since = importer.latestSentAt()?.minus(OVERLAP) ?: Instant.now().minus(FIRST_LOOK_BACK)
                 importAll(readCardSms(context.contentResolver, importer.senderIds, since))
+                runCatching { importer.forgetOldText() }
             } finally {
                 readingInbox.unlock()
             }

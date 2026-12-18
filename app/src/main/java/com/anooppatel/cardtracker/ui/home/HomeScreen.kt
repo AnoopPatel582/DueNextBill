@@ -1,5 +1,9 @@
 package com.anooppatel.cardtracker.ui.home
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -37,12 +41,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anooppatel.cardtracker.R
 import com.anooppatel.cardtracker.ui.JustAdded
@@ -71,6 +77,14 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val reviewCount by viewModel.reviewCount.collectAsStateWithLifecycle()
+    val device by viewModel.deviceChecks.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LifecycleResumeEffect(Unit) {
+        viewModel.checkDevice()
+        onPauseOrDispose {}
+    }
+    // Some phones lack one of these screens: then the button does nothing rather than crash
+    fun open(intent: Intent) = runCatching { context.startActivity(intent) }
     val sms = rememberSmsAccess(onAllowed = viewModel::readSmsInbox)
     HomeScreen(
         state, onAddCard, onAddEntry, justAdded, viewModel::undo, onJustAddedShown, onAddStatement, onOpenCard,
@@ -78,6 +92,12 @@ fun HomeScreen(
         onAllowSms = sms.onAllow,
         reviewCount = reviewCount,
         onOpenReview = onOpenReview,
+        clockLooksWrong = device.clockLooksWrong,
+        onOpenDateSettings = { open(Intent(Settings.ACTION_DATE_SETTINGS)) },
+        showBatteryTips = sms.access == SmsAccess.ALLOWED && !device.batteryTipsSeen,
+        autostartTip = autostartTip(Build.MANUFACTURER),
+        onOpenAppInfo = { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) },
+        onBatteryTipsDone = viewModel::batteryTipsDone,
     )
 }
 
@@ -95,6 +115,12 @@ fun HomeScreen(
     onAllowSms: () -> Unit = {},
     reviewCount: Int = 0,
     onOpenReview: () -> Unit = {},
+    clockLooksWrong: Boolean = false,
+    onOpenDateSettings: () -> Unit = {},
+    showBatteryTips: Boolean = false,
+    autostartTip: String? = null,
+    onOpenAppInfo: () -> Unit = {},
+    onBatteryTipsDone: () -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     // Says what was just added, with a way to take it back. Shown once: then Home forgets it.
@@ -135,7 +161,9 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { Header(state.today) }
+            if (clockLooksWrong) item { ClockWarningCard(onOpenDateSettings) }
             if (smsAccess != SmsAccess.ALLOWED) item { SmsAccessCard(smsAccess, onAllowSms) }
+            if (showBatteryTips) item { BatteryTipsCard(autostartTip, onOpenAppInfo, onBatteryTipsDone) }
             if (reviewCount > 0) item { ReviewCard(reviewCount, onOpenReview) }
             state.banner?.let { banner -> item { SummaryBanner(banner) } }
             items(state.cards, key = { it.id }) { CardTileView(it, onOpenCard, onAddStatement) }
