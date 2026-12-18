@@ -22,21 +22,27 @@ class SmsReceiver : BroadcastReceiver() {
     @InstallIn(SingletonComponent::class)
     interface Dependencies {
         fun smsCapture(): SmsCapture
+
+        fun deviceSetup(): DeviceSetup
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
-        val capture = EntryPointAccessors.fromApplication(context, Dependencies::class.java).smsCapture()
+        val dependencies = EntryPointAccessors.fromApplication(context, Dependencies::class.java)
+        val capture = dependencies.smsCapture()
+
+        val parts = Telephony.Sms.Intents.getMessagesFromIntent(intent).orEmpty()
+            .filter { capture.isCardSender(it.originatingAddress.orEmpty()) }
+        if (parts.isEmpty()) return // a personal SMS: nothing to do, and the database isn't even opened
+
+        // The bank network's time: it tells whether the phone's own date can be trusted. Only a real one counts.
+        parts.maxOf { it.timestampMillis }.takeIf { it > 0 }?.let(dependencies.deviceSetup()::recordNetworkTime)
 
         // A long SMS arrives in parts: join them back into one message per sender
-        val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent).orEmpty()
-            .filter { capture.isCardSender(it.originatingAddress.orEmpty()) }
-            .groupBy { it.originatingAddress.orEmpty() }
-            .map { (sender, parts) ->
-                val sentAt = parts.first().timestampMillis.takeIf { it > 0 } ?: System.currentTimeMillis()
-                IncomingSms(sender, parts.joinToString("") { it.messageBody.orEmpty() }, Instant.ofEpochMilli(sentAt))
-            }
-        if (messages.isEmpty()) return // a personal SMS: nothing to do, and the database isn't even opened
+        val messages = parts.groupBy { it.originatingAddress.orEmpty() }.map { (sender, pieces) ->
+            val sentAt = pieces.first().timestampMillis.takeIf { it > 0 } ?: System.currentTimeMillis()
+            IncomingSms(sender, pieces.joinToString("") { it.messageBody.orEmpty() }, Instant.ofEpochMilli(sentAt))
+        }
 
         // Keeps Android from stopping the app while the SMS is saved, which takes a moment
         val pending = goAsync()

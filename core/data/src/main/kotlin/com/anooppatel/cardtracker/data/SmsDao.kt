@@ -45,6 +45,13 @@ interface SmsDao {
     @Query("SELECT * FROM sms_messages WHERE status = :status ORDER BY sent_at")
     suspend fun byStatus(status: SmsStatus): List<SmsMessageEntity>
 
+    /**
+     * Empties the text of SMS sent before [before], except those still waiting for you ([keep]).
+     * The row stays, with its dedupe key, so the same SMS is still never read twice.
+     */
+    @Query("UPDATE sms_messages SET body = '' WHERE sent_at < :before AND status != :keep AND body != ''")
+    suspend fun clearBodies(before: Long, keep: SmsStatus = SmsStatus.REVIEW): Int
+
     @Query("SELECT COUNT(*) FROM sms_messages WHERE status = :status")
     fun observeCount(status: SmsStatus): Flow<Int>
 

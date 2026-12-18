@@ -15,8 +15,8 @@ Personal project, in development.
 | M2 | Data layer (Room, encryption) and CI | ✅ Done (`v0.2.0`) |
 | M3 | Manual-entry app (Compose UI) | ✅ Done |
 | M4 | Bank SMS parsers (SBI Card, ICICI) | ✅ Done |
-| M5 | SMS capture | 🚧 In progress: capture and review list done; setup help next |
-| M6 | Reminder notifications | Planned |
+| M5 | SMS capture | ✅ Done |
+| M6 | Reminder notifications | 🚧 Next |
 | M7 | Release | Planned |
 
 ## Principles

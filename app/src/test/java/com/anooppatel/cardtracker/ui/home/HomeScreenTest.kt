@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.anooppatel.cardtracker.ui.JustAdded
 import com.anooppatel.cardtracker.ui.theme.DueNextBillTheme
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.Rule
 import org.junit.Test
@@ -154,6 +155,53 @@ class HomeScreenTest {
         show(HomeUiState("Fri, 18 Dec", null, listOf(paidTile)))
 
         compose.onNodeWithText("bank SMS to check", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a wrong phone clock is said first, with a way to fix it`() {
+        var opened = 0
+        compose.setContent {
+            DueNextBillTheme {
+                HomeScreen(HomeUiState("Fri, 18 Dec", null, listOf(paidTile)), onAddCard = {}, clockLooksWrong = true, onOpenDateSettings = { opened++ })
+            }
+        }
+
+        compose.onNodeWithText("Your phone's date or time looks wrong").assertIsDisplayed()
+        compose.onNodeWithText("Open date settings").performClick()
+
+        opened shouldBe 1
+    }
+
+    @Test
+    fun `battery tips show the phone's own step, and Done closes them`() {
+        var appInfo = 0
+        var done = 0
+        compose.setContent {
+            DueNextBillTheme {
+                HomeScreen(
+                    HomeUiState("Fri, 18 Dec", null, listOf(paidTile)),
+                    onAddCard = {},
+                    showBatteryTips = true,
+                    autostartTip = autostartTip("iQOO"),
+                    onOpenAppInfo = { appInfo++ },
+                    onBatteryTipsDone = { done++ },
+                )
+            }
+        }
+
+        compose.onNodeWithText("Keep bank SMS arriving").assertIsDisplayed()
+        compose.onNodeWithText("search Settings for \"Autostart\"", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Open App info").performClick()
+        compose.onNodeWithText("Done").performClick()
+
+        appInfo shouldBe 1
+        done shouldBe 1
+    }
+
+    @Test
+    fun `only phones known to stop apps get an extra step`() {
+        autostartTip("vivo") shouldBe autostartTip("iQOO")
+        autostartTip("Google").shouldBeNull()
     }
 
     @Test
