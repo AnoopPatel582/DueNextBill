@@ -12,6 +12,9 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTextReplacement
 import com.anooppatel.cardtracker.data.AppDatabase
 import com.anooppatel.cardtracker.data.CardEntity
 import com.anooppatel.cardtracker.data.CardRepository
@@ -148,5 +151,45 @@ class CardDetailScreenTest {
         }
 
         runBlocking { repository.observeAllOverviews().first() }.shouldBeEmpty()
+    }
+
+
+    private fun nickname() = runBlocking { repository.observeOverview(sbiId).first()!!.card.nickname }
+
+    @Test
+    fun `the card can be renamed, and Cancel changes nothing`() {
+        show()
+
+        compose.onNodeWithContentDescription("Rename card").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("Shopping")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Card name").assertDoesNotExist()
+        nickname() shouldBe "SBI Card"
+
+        compose.onNodeWithContentDescription("Rename card").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("Shopping")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            runCatching { compose.onNodeWithText("Shopping").assertExists() }.isSuccess
+        }
+
+        nickname() shouldBe "Shopping"
+    }
+
+    @Test
+    fun `an empty name shows the bank's name`() {
+        show()
+
+        compose.onNodeWithContentDescription("Rename card").performClick()
+        compose.onNodeWithText("Leave it empty to show SBI").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performTextReplacement("")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            runCatching { compose.onNodeWithText("SBI").assertExists() }.isSuccess
+        }
+
+        nickname() shouldBe ""
     }
 }

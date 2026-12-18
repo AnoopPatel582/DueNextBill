@@ -47,6 +47,9 @@ class CardDetailViewModel @Inject constructor(
         private set
 
     private var deleting = false
+    fun rename(nickname: String) {
+        viewModelScope.launch { repository.renameCard(cardId, nickname) }
+    }
 
     fun deleteCard() {
         if (deleting) return // a double tap must not try twice

@@ -111,6 +111,9 @@ class CardRepository(private val db: AppDatabase, private val clock: Clock = Clo
         ledger.updateEntries(listOf(entry))
     }
 
+    /** Renames a card. Spaces at the ends are dropped; an empty name shows the bank's name instead. */
+    suspend fun renameCard(id: Long, nickname: String) = cards.rename(id, nickname.trim().take(MAX_NICKNAME_LENGTH))
+
     /** Deletes a card with everything stored for it. This can't be undone. */
     suspend fun deleteCard(id: Long) = cards.deleteById(id)
 

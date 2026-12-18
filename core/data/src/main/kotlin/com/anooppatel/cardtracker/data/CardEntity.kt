@@ -6,6 +6,9 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.anooppatel.cardtracker.engine.BillingConfig
 
+/** The longest card name the app keeps. Longer names would not fit on the home screen. */
+const val MAX_NICKNAME_LENGTH = 30
+
 /**
  * One credit card. Only the bank and the last 4 digits are stored: never the full number, CVV or PIN.
  * A bank can't issue two cards with the same last 4 to you, so that pair is unique.

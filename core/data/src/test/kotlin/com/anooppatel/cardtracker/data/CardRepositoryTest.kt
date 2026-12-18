@@ -387,4 +387,21 @@ class CardRepositoryTest {
 
         repo.emi(emiId).shouldBeNull()
     }
+
+    @Test
+    fun `a card can be renamed, and its bills stay the same`() = runTest {
+        val repo = repositoryOn(day(12, 20))
+        val id = repo.addCard(sbi, StatementAnchor(day(12, 8), rs(2957)))
+        val before = repo.observeOverview(id).first()!!
+
+        repo.renameCard(id, "  Shopping card  ")
+
+        val after = repo.observeOverview(id).first()!!
+        after.card shouldBe before.card.copy(nickname = "Shopping card")
+        after.summary shouldBe before.summary
+        repo.renameCard(id, "x".repeat(MAX_NICKNAME_LENGTH + 10))
+        repo.observeOverview(id).first()!!.card.nickname shouldBe "x".repeat(MAX_NICKNAME_LENGTH)
+        repo.renameCard(id, "   ")
+        repo.observeOverview(id).first()!!.card.nickname shouldBe ""
+    }
 }
