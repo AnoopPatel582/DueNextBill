@@ -136,6 +136,27 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `SMS the app wasn't sure about are counted, and open the list`() {
+        var opened = 0
+        compose.setContent {
+            DueNextBillTheme {
+                HomeScreen(HomeUiState("Fri, 18 Dec", null, listOf(paidTile)), onAddCard = {}, reviewCount = 2, onOpenReview = { opened++ })
+            }
+        }
+
+        compose.onNodeWithText("2 bank SMS to check").performClick()
+
+        opened shouldBe 1
+    }
+
+    @Test
+    fun `with nothing to check, there is no SMS card`() {
+        show(HomeUiState("Fri, 18 Dec", null, listOf(paidTile)))
+
+        compose.onNodeWithText("bank SMS to check", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun `with SMS access there is nothing to ask`() {
         showWithSms(SmsAccess.ALLOWED)
 

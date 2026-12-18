@@ -10,6 +10,8 @@ import androidx.navigation.toRoute
 import com.anooppatel.cardtracker.data.CardOverview
 import com.anooppatel.cardtracker.data.CardRepository
 import com.anooppatel.cardtracker.data.EmiPlanEntity
+import com.anooppatel.cardtracker.data.ReviewKind
+import com.anooppatel.cardtracker.data.SmsReview
 import com.anooppatel.cardtracker.data.toEntity
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,9 +27,9 @@ import java.time.Clock
 import java.time.LocalDate
 import javax.inject.Inject
 
-/** The route for adding an EMI to a card. */
+/** The route for adding an EMI to a card. [smsId] is the bank's SMS about it, which fills in the name and months. */
 @Serializable
-data class AddEmi(val cardId: Long)
+data class AddEmi(val cardId: Long, val smsId: Long? = null)
 
 /** The route for changing an EMI. It opens the same screen. */
 @Serializable
@@ -38,7 +40,10 @@ class EmiViewModel @Inject constructor(
     private val repository: CardRepository,
     private val clock: Clock,
     private val savedState: SavedStateHandle,
+    private val review: SmsReview,
 ) : ViewModel() {
+
+    private val smsId: Long? = if (savedState.contains(SMS_ID)) savedState.toRoute<AddEmi>().smsId else null
 
     /** The EMI being changed, when opened as [EditEmi]. Null when adding one. */
     private val emiId: Long? = if (savedState.contains(EMI_ID)) savedState.toRoute<EditEmi>().emiId else null
@@ -72,6 +77,12 @@ class EmiViewModel @Inject constructor(
     private var saving = false
 
     init {
+        if (smsId != null && !savedState.contains(FORM)) {
+            viewModelScope.launch {
+                val emi = review.item(smsId)?.kind as? ReviewKind.Emi ?: return@launch
+                edit(form.copy(name = emi.merchant, months = emi.months.toString()))
+            }
+        }
         if (emiId != null) {
             viewModelScope.launch {
                 val emi = repository.emi(emiId)
@@ -105,6 +116,8 @@ class EmiViewModel @Inject constructor(
         viewModelScope.launch {
             if (before == null) {
                 repository.addEmi(card.card.id, plan, name)
+                // The spend it came from stops counting as one amount, and the SMS leaves the review list
+                if (smsId != null) review.emiAdded(smsId)
             } else {
                 repository.updateEmi(plan.toEntity(before.cardId, name).copy(id = before.id))
             }
@@ -125,3 +138,4 @@ class EmiViewModel @Inject constructor(
 
 private const val FORM = "form"
 private const val EMI_ID = "emiId"
+private const val SMS_ID = "smsId"

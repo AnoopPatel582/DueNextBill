@@ -12,6 +12,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.anooppatel.cardtracker.data.AppDatabase
 import com.anooppatel.cardtracker.data.CardEntity
 import com.anooppatel.cardtracker.data.CardRepository
+import com.anooppatel.cardtracker.data.IncomingSms
+import com.anooppatel.cardtracker.data.SmsImporter
+import com.anooppatel.cardtracker.data.SmsReview
+import com.anooppatel.cardtracker.data.SmsStatus
 import com.anooppatel.cardtracker.engine.EntryType
 import com.anooppatel.cardtracker.engine.LedgerEntry
 import com.anooppatel.cardtracker.engine.Paise
@@ -66,13 +70,14 @@ class StatementTotalScreenTest {
         db.close()
     }
 
-    private fun show() {
-        // What navigation does when it opens StatementTotal(sbiId)
-        val viewModel = StatementTotalViewModel(repository, clock, SavedStateHandle(mapOf("cardId" to sbiId)))
+    private fun show(cardId: Long = sbiId, smsId: Long? = null, card: String = "SBI •• 1111") {
+        // What navigation does when it opens StatementTotal(cardId) or StatementTotal(cardId, smsId)
+        val route = if (smsId == null) mapOf("cardId" to cardId) else mapOf("cardId" to cardId, "smsId" to smsId)
+        val viewModel = StatementTotalViewModel(repository, clock, SavedStateHandle(route), SmsReview(db))
         compose.setContent { DueNextBillTheme { StatementTotalScreen(onDone = { done = true }, viewModel = viewModel) } }
         compose.waitUntil(5_000) {
             compose.waitForIdle() // lets the main thread pick up the database's answer
-            runCatching { compose.onNodeWithText("SBI •• 1111").assertExists() }.isSuccess
+            runCatching { compose.onNodeWithText(card).assertExists() }.isSuccess
         }
     }
 
@@ -110,6 +115,31 @@ class StatementTotalScreenTest {
 
         ledger().entries.single { it.id == swiggyId }.postedDate shouldBe LocalDate.of(2027, 1, 9)
         runBlocking { repository.observeOverview(sbiId).first()!!.summary!!.nextBillSoFar.charges } shouldBe Paise.ofRupees(300)
+    }
+
+    @Test
+    fun `from ICICI's statement SMS, the total is filled in, and saving takes the SMS off the list`() {
+        val (iciciId, smsId) = runBlocking {
+            val icici = CardEntity(bank = "ICICI", last4 = "2222", nickname = "ICICI Card", statementDay = 16, dueOffsetDays = 18)
+            val id = repository.addCard(icici, StatementAnchor(LocalDate.of(2026, 11, 16), Paise.ofRupees(998, 22)))
+            // Due 3 Jan: the 16 Dec statement
+            val body = "ICICI Bank Credit Card XX2222 Statement is sent to us*********00@example.com. Total of Rs 3,644.95 or " +
+                "minimum of Rs 190.00 is due by 03-JAN-27."
+            SmsImporter(db, clock).import(IncomingSms("AX-ICICIT-S", body, LocalDate.of(2026, 12, 16).atTime(9, 0).atZone(zone).toInstant()))
+            id to db.smsDao().all().single().id
+        }
+        show(iciciId, smsId, card = "ICICI •• 2222")
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            runCatching { compose.onNodeWithText("3644.95").assertExists() }.isSuccess
+        }
+
+        saveAndWait()
+
+        runBlocking {
+            repository.observeLedger(iciciId).first()!!.anchor shouldBe StatementAnchor(LocalDate.of(2026, 12, 16), Paise.ofRupees(3644, 95))
+            db.smsDao().byId(smsId)!!.status shouldBe SmsStatus.DONE
+        }
     }
 
     @Test

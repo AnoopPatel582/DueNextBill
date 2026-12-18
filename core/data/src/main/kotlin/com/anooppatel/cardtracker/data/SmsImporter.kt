@@ -101,6 +101,21 @@ class SmsImporter(private val db: AppDatabase, private val clock: Clock = Clock.
             SmsStatus.MATCHED -> ImportResult.MATCHED
             SmsStatus.REVIEW -> ImportResult.REVIEW
             SmsStatus.OLD -> ImportResult.OLD
+            SmsStatus.DONE, SmsStatus.DISMISSED -> error("only you can finish with an SMS")
+        }
+    }
+
+    /**
+     * Looks again at the SMS that waited for a card you hadn't added, oldest first. Call it after adding a card:
+     * its spends are then saved like any other, and its statements wait for you on the right card.
+     */
+    suspend fun reconsider() = db.withTransaction {
+        for (row in messages.byStatus(SmsStatus.REVIEW).filter { it.cardId == null }) {
+            val event = (parseSms(row.sender, row.body, row.receivedOn) as? SmsResult.Parsed)?.event ?: continue
+            val decision = decide(event, row.receivedOn)
+            if (decision.cardId != null) {
+                messages.update(row.copy(status = decision.status, cardId = decision.cardId, entryId = decision.entryId))
+            }
         }
     }
 
@@ -108,12 +123,18 @@ class SmsImporter(private val db: AppDatabase, private val clock: Clock = Clock.
 
     private suspend fun decide(event: CardEvent, receivedOn: LocalDate): Decision {
         val card = cardFor(event) ?: return Decision(SmsStatus.REVIEW)
-        // A statement or an EMI changes totals you have checked, so you confirm those yourself
+        val anchor = ledger.latestAnchor(card.id)
+        // A statement you already entered needs nothing. A newer one waits for you to save it.
+        if (event is StatementSms) {
+            val statementDate = card.statementDateFor(event.dueDate)
+            val entered = anchor != null && statementDate != null && !statementDate.isAfter(anchor.statementDate)
+            return Decision(if (entered) SmsStatus.OLD else SmsStatus.REVIEW, card.id)
+        }
+        // An EMI changes totals you have checked, so you confirm it yourself
         val entry = event.toLedgerEntry() ?: return Decision(SmsStatus.REVIEW, card.id)
         // A day after the SMS arrived can't be right: the SMS or the phone's date is wrong
         if (entry.date.isAfter(receivedOn.plusDays(1))) return Decision(SmsStatus.REVIEW, card.id)
 
-        val anchor = ledger.latestAnchor(card.id)
         if (anchor != null && !entry.date.isAfter(anchor.statementDate)) return Decision(SmsStatus.OLD, card.id)
 
         sameEntry(card.id, entry)?.let { return Decision(SmsStatus.MATCHED, card.id, it.id) }

@@ -3,6 +3,7 @@ package com.anooppatel.cardtracker.data
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 /** The card SMS the app has read. See [SmsMessageEntity]. */
@@ -30,8 +31,22 @@ interface SmsDao {
     @Query("SELECT DISTINCT entry_id FROM sms_messages WHERE entry_id IS NOT NULL")
     suspend fun linkedEntryIds(): List<Long>
 
+    @Update
+    suspend fun update(sms: SmsMessageEntity)
+
+    @Query("SELECT * FROM sms_messages WHERE id = :id")
+    suspend fun byId(id: Long): SmsMessageEntity?
+
+    /** Newest first. */
     @Query("SELECT * FROM sms_messages WHERE status = :status ORDER BY sent_at DESC")
     fun observeByStatus(status: SmsStatus): Flow<List<SmsMessageEntity>>
+
+    /** The same, read once, oldest first. */
+    @Query("SELECT * FROM sms_messages WHERE status = :status ORDER BY sent_at")
+    suspend fun byStatus(status: SmsStatus): List<SmsMessageEntity>
+
+    @Query("SELECT COUNT(*) FROM sms_messages WHERE status = :status")
+    fun observeCount(status: SmsStatus): Flow<Int>
 
     @Query("SELECT * FROM sms_messages ORDER BY sent_at")
     suspend fun all(): List<SmsMessageEntity>

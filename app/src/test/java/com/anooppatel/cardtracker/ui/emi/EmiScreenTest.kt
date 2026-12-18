@@ -15,7 +15,13 @@ import com.anooppatel.cardtracker.data.AppDatabase
 import com.anooppatel.cardtracker.data.CardEntity
 import com.anooppatel.cardtracker.data.CardRepository
 import com.anooppatel.cardtracker.data.EmiPlanEntity
+import com.anooppatel.cardtracker.data.IncomingSms
+import com.anooppatel.cardtracker.data.SmsImporter
+import com.anooppatel.cardtracker.data.SmsReview
+import com.anooppatel.cardtracker.data.SmsStatus
 import com.anooppatel.cardtracker.engine.EmiPlan
+import com.anooppatel.cardtracker.engine.EntryType
+import com.anooppatel.cardtracker.engine.LedgerEntry
 import com.anooppatel.cardtracker.engine.Paise
 import com.anooppatel.cardtracker.engine.StatementAnchor
 import com.anooppatel.cardtracker.ui.theme.DueNextBillTheme
@@ -64,10 +70,14 @@ class EmiScreenTest {
         db.close()
     }
 
-    /** Opens the form to add an EMI, or with [emiId], to change that one. */
-    private fun show(emiId: Long? = null) {
-        val route = if (emiId == null) SavedStateHandle(mapOf("cardId" to sbiId)) else SavedStateHandle(mapOf("emiId" to emiId))
-        val viewModel = EmiViewModel(repository, clock, route)
+    /** Opens the form to add an EMI, or with [emiId], to change that one. [smsId] is the bank SMS it opened from. */
+    private fun show(emiId: Long? = null, smsId: Long? = null) {
+        val route = when {
+            emiId != null -> SavedStateHandle(mapOf("emiId" to emiId))
+            smsId != null -> SavedStateHandle(mapOf("cardId" to sbiId, "smsId" to smsId))
+            else -> SavedStateHandle(mapOf("cardId" to sbiId))
+        }
+        val viewModel = EmiViewModel(repository, clock, route, SmsReview(db))
         compose.setContent { DueNextBillTheme { EmiScreen(onDone = { done = true }, viewModel = viewModel) } }
         compose.waitUntil(5_000) {
             compose.waitForIdle() // lets the main thread pick up the database's answer
@@ -102,6 +112,34 @@ class EmiScreenTest {
         emis().single().toEngine() shouldBe
                 EmiPlan(LocalDate.of(2026, 11, 8), 12, Paise.ofRupees(238, 52), Paise.ofRupees(264, 59))
         emis().single().name shouldBe "Phone"
+    }
+
+    @Test
+    fun `from SBI's EMI SMS, the name and months are filled in, and saving marks the spend it came from`() {
+        val day = LocalDate.of(2026, 12, 12)
+        val spend = runBlocking { repository.addEntry(sbiId, LedgerEntry(EntryType.SPEND, Paise.ofRupees(2549, 39), day.minusDays(2)), "Amazon") }
+        val smsId = runBlocking {
+            val body = "Dear SBI Credit Cardholder, Your EMI Booking amount of Rs.2549.39 at AMAZONPAYINDIAP has been converted " +
+                "to 12 EMIs at 17 percent reducing rate of interest and Processing Fee of Rs.0 on 12/12/2026. TnC apply."
+            SmsImporter(db, clock).import(IncomingSms("VM-SBICRD-S", body, day.atTime(11, 0).atZone(zone).toInstant()))
+            db.smsDao().all().single().id
+        }
+        show(smsId = smsId)
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            runCatching { compose.onNodeWithText("AMAZONPAYINDIAP").assertExists() }.isSuccess
+        }
+
+        compose.onNodeWithText("Monthly amount").performTextInput("238.52")
+        compose.onNodeWithText("Save").performClick()
+        waitUntilDone()
+
+        emis().single().name shouldBe "AMAZONPAYINDIAP"
+        emis().single().months shouldBe 12
+        runBlocking {
+            repository.entry(spend)!!.convertedToEmi shouldBe true
+            db.smsDao().byId(smsId)!!.status shouldBe SmsStatus.DONE
+        }
     }
 
     @Test
