@@ -9,8 +9,13 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.anooppatel.cardtracker.data.CardRepository
 import com.anooppatel.cardtracker.data.LedgerEntryEntity
+import com.anooppatel.cardtracker.data.ReviewItem
+import com.anooppatel.cardtracker.data.ReviewKind
+import com.anooppatel.cardtracker.data.SmsReview
+import com.anooppatel.cardtracker.engine.Paise
 import com.anooppatel.cardtracker.engine.formatInr
 import com.anooppatel.cardtracker.ui.JustAdded
+import com.anooppatel.cardtracker.ui.typed
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,6 +28,10 @@ import java.time.Clock
 import java.time.LocalDate
 import javax.inject.Inject
 
+/** The route for adding an entry. [smsId] is the bank SMS it is for, when you add one the app couldn't. */
+@Serializable
+data class AddEntry(val smsId: Long? = null)
+
 /** The route for changing an entry you added. It opens the same screen as adding one. */
 @Serializable
 data class EditEntry(val entryId: Long)
@@ -33,7 +42,11 @@ class AddEntryViewModel @Inject constructor(
     private val repository: CardRepository,
     private val clock: Clock,
     private val savedState: SavedStateHandle,
+    private val review: SmsReview,
 ) : ViewModel() {
+
+    /** The bank SMS this entry is for, if any. Saving the entry takes it off the review list. */
+    val smsId: Long? = if (savedState.contains(SMS_ID)) savedState.toRoute<AddEntry>().smsId else null
 
     /** The entry being changed, when the screen was opened as [EditEntry]. Null when adding one. */
     private val entryId: Long? = if (savedState.contains(ENTRY_ID)) savedState.toRoute<EditEntry>().entryId else null
@@ -68,6 +81,9 @@ class AddEntryViewModel @Inject constructor(
     private var saving = false
 
     init {
+        if (smsId != null && !savedState.contains(FORM)) {
+            viewModelScope.launch { review.item(smsId)?.let { form = it.toForm() } }
+        }
         if (entryId != null) {
             viewModelScope.launch {
                 val entry = repository.entry(entryId)
@@ -104,6 +120,7 @@ class AddEntryViewModel @Inject constructor(
         viewModelScope.launch {
             if (before == null) {
                 val id = repository.addEntry(card.id, entry, description = toSave.note.trim())
+                if (smsId != null) review.done(smsId, entryId = id)
                 saved = JustAdded(id, "$what added to ${card.name}")
             } else {
                 repository.updateEntry(
@@ -136,7 +153,7 @@ class AddEntryViewModel @Inject constructor(
 /** The form filled in with a saved entry. */
 private fun LedgerEntryEntity.toForm() = EntryForm(
     type = type,
-    amount = "${amountPaise / 100}" + if (amountPaise % 100 == 0L) "" else "." + "${amountPaise % 100}".padStart(2, '0'),
+    amount = Paise(amountPaise).typed(),
     cardId = cardId,
     date = date,
     note = description,
@@ -152,5 +169,12 @@ private fun CardOption.allowing(entry: LedgerEntryEntity): CardOption {
     return if (entry.postedDate != null && entry.date.isBefore(earliest)) copy(earliestDate = entry.date) else this
 }
 
+/** The form filled in with what the app read from the SMS. */
+private fun ReviewItem.toForm(): EntryForm = when (val kind = kind) {
+    is ReviewKind.Entry -> EntryForm(kind.type, kind.amount.typed(), card?.id, kind.date, kind.description)
+    else -> EntryForm(cardId = card?.id)
+}
+
 private const val FORM = "form"
+private const val SMS_ID = "smsId"
 private const val ENTRY_ID = "entryId"

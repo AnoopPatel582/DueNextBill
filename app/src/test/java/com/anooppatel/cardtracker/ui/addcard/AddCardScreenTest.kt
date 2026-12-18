@@ -12,6 +12,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.anooppatel.cardtracker.data.AppDatabase
 import com.anooppatel.cardtracker.data.CardRepository
+import com.anooppatel.cardtracker.data.SmsImporter
 import com.anooppatel.cardtracker.engine.Paise
 import com.anooppatel.cardtracker.ui.theme.DueNextBillTheme
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -58,7 +59,7 @@ class AddCardScreenTest {
     }
 
     private fun show() {
-        val viewModel = AddCardViewModel(repository, clock, savedState)
+        val viewModel = AddCardViewModel(repository, clock, savedState, SmsImporter(db, clock))
         compose.setContent { DueNextBillTheme { AddCardScreen(onDone = { done++ }, viewModel = viewModel) } }
     }
 
@@ -90,6 +91,26 @@ class AddCardScreenTest {
         val overview = savedCards().single()
         overview.card.nickname shouldBe "SBI Card"
         overview.summary!!.lastStatement.remaining shouldBe Paise.ofRupees(1200, 50)
+    }
+
+    @Test
+    fun `from an SMS about a new card, its bank and last 4 are filled in`() {
+        // What navigation does when it opens AddCard("SBI", "9999")
+        savedState["bank"] = "SBI"
+        savedState["last4"] = "9999"
+        show()
+
+        compose.onNodeWithText("9999").assertExists()
+        compose.onNodeWithText("20").assertExists() // SBI's usual due days
+        type("Statement day of the month", "8")
+        type("Total amount due, 8 Dec bill", "0")
+        compose.onNodeWithText("Save card").performClick()
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            done == 1
+        }
+
+        savedCards().single().card.let { (it.bank to it.last4) shouldBe ("SBI" to "9999") }
     }
 
     @Test

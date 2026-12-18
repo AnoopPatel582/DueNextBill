@@ -7,8 +7,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
@@ -16,12 +16,16 @@ import androidx.test.core.app.ApplicationProvider
 import com.anooppatel.cardtracker.data.AppDatabase
 import com.anooppatel.cardtracker.data.CardEntity
 import com.anooppatel.cardtracker.data.CardRepository
+import com.anooppatel.cardtracker.data.IncomingSms
+import com.anooppatel.cardtracker.data.SmsImporter
+import com.anooppatel.cardtracker.data.SmsReview
+import com.anooppatel.cardtracker.data.SmsStatus
 import com.anooppatel.cardtracker.engine.EntryType
+import com.anooppatel.cardtracker.engine.LedgerEntry
 import com.anooppatel.cardtracker.engine.Paise
 import com.anooppatel.cardtracker.engine.StatementAnchor
 import com.anooppatel.cardtracker.ui.JustAdded
 import com.anooppatel.cardtracker.ui.theme.DueNextBillTheme
-import com.anooppatel.cardtracker.engine.LedgerEntry
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.first
@@ -74,10 +78,14 @@ class AddEntryScreenTest {
         )
     }
 
-    /** Opens the form to add an entry, or with [entryId], to change that one. */
-    private fun show(entryId: Long? = null) {
-        val route = if (entryId == null) SavedStateHandle() else SavedStateHandle(mapOf("entryId" to entryId))
-        val viewModel = AddEntryViewModel(repository, clock, route)
+    /** Opens the form to add an entry, or with [entryId], to change that one. [smsId]: to add one for a bank SMS. */
+    private fun show(entryId: Long? = null, smsId: Long? = null) {
+        val route = when {
+            entryId != null -> SavedStateHandle(mapOf("entryId" to entryId))
+            smsId != null -> SavedStateHandle(mapOf("smsId" to smsId))
+            else -> SavedStateHandle()
+        }
+        val viewModel = AddEntryViewModel(repository, clock, route, SmsReview(db))
         compose.setContent {
             DueNextBillTheme { AddEntryScreen(onDone = { if (it == null) closed = true else result = it }, viewModel = viewModel) }
         }
@@ -139,6 +147,38 @@ class AddEntryScreenTest {
 
         entries(iciciId).single().amountPaise shouldBe 30_000
         entries(sbiId).shouldBeEmpty()
+    }
+
+    @Test
+    fun `for an SMS that doesn't say which card, what it read is filled in and you pick the card`() {
+        addCard("SBI", "3333", statementDay = 20, dueDays = 20, statement = LocalDate.of(2026, 11, 20))
+        val smsId = runBlocking {
+            val body = "Dear SBI Cardholder, payment of Rs. 3595.00 for your SBI Credit Card has been successfully processed. " +
+                "ref no : ESBI00TEST0001."
+            SmsImporter(db, clock).import(IncomingSms("VM-SBICRD-S", body, LocalDate.of(2026, 12, 12).atTime(10, 0).atZone(zone).toInstant()))
+            db.smsDao().all().single().id
+        }
+        show(smsId = smsId)
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            runCatching { compose.onNodeWithText("3595").assertExists() }.isSuccess
+        }
+
+        compose.onNodeWithText("SBI •• 1111").performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(5_000) {
+            compose.waitForIdle()
+            result != null
+        }
+
+        val payment = entries(sbiId).single()
+        payment.type shouldBe EntryType.PAYMENT
+        payment.amountPaise shouldBe 359_500
+        payment.date shouldBe LocalDate.of(2026, 12, 12)
+        runBlocking { db.smsDao().byId(smsId)!! }.let {
+            it.status shouldBe SmsStatus.DONE
+            it.entryId shouldBe payment.id
+        }
     }
 
     @Test

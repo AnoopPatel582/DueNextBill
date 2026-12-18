@@ -20,6 +20,12 @@ enum class SmsStatus {
 
     /** It happened on or before the card's last statement total, so that total already counts it. */
     OLD,
+
+    /** It waited for you, and you dealt with it: saved the statement total, added the EMI, card or entry. */
+    DONE,
+
+    /** It waited for you, and you said it needs nothing. */
+    DISMISSED,
 }
 
 /**

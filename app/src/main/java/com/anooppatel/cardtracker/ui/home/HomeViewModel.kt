@@ -3,6 +3,7 @@ package com.anooppatel.cardtracker.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anooppatel.cardtracker.data.CardRepository
+import com.anooppatel.cardtracker.data.SmsReview
 import com.anooppatel.cardtracker.sms.SmsCapture
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,6 +19,7 @@ import javax.inject.Inject
 class HomeViewModel @Inject constructor(
     private val repository: CardRepository,
     private val smsCapture: SmsCapture,
+    smsReview: SmsReview,
     clock: Clock,
 ) : ViewModel() {
 
@@ -28,6 +30,10 @@ class HomeViewModel @Inject constructor(
     val state: StateFlow<HomeUiState?> = repository.observeAllOverviews()
         .map { homeUiState(it, LocalDate.now(clock)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialValue = null)
+
+    /** How many bank SMS wait for you to look at them. */
+    val reviewCount: StateFlow<Int> = smsReview.observeCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialValue = 0)
 
     /** Takes back an entry you just added. The home screen updates by itself. */
     fun undo(entryId: Long) {

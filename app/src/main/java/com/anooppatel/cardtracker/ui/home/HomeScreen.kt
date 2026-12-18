@@ -66,14 +66,18 @@ fun HomeScreen(
     onJustAddedShown: () -> Unit,
     onAddStatement: (cardId: Long) -> Unit,
     onOpenCard: (cardId: Long) -> Unit,
+    onOpenReview: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val reviewCount by viewModel.reviewCount.collectAsStateWithLifecycle()
     val sms = rememberSmsAccess(onAllowed = viewModel::readSmsInbox)
     HomeScreen(
         state, onAddCard, onAddEntry, justAdded, viewModel::undo, onJustAddedShown, onAddStatement, onOpenCard,
         smsAccess = sms.access,
         onAllowSms = sms.onAllow,
+        reviewCount = reviewCount,
+        onOpenReview = onOpenReview,
     )
 }
 
@@ -89,6 +93,8 @@ fun HomeScreen(
     onOpenCard: (cardId: Long) -> Unit = {},
     smsAccess: SmsAccess = SmsAccess.ALLOWED,
     onAllowSms: () -> Unit = {},
+    reviewCount: Int = 0,
+    onOpenReview: () -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     // Says what was just added, with a way to take it back. Shown once: then Home forgets it.
@@ -130,6 +136,7 @@ fun HomeScreen(
         ) {
             item { Header(state.today) }
             if (smsAccess != SmsAccess.ALLOWED) item { SmsAccessCard(smsAccess, onAllowSms) }
+            if (reviewCount > 0) item { ReviewCard(reviewCount, onOpenReview) }
             state.banner?.let { banner -> item { SummaryBanner(banner) } }
             items(state.cards, key = { it.id }) { CardTileView(it, onOpenCard, onAddStatement) }
             item {
@@ -147,6 +154,29 @@ private fun Header(today: String) {
     ) {
         Text("Your cards", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
         Text(today, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Says how many bank SMS the app wasn't sure about. Calm: nothing is wrong, they just need a look. */
+@Composable
+private fun ReviewCard(count: Int, onOpen: () -> Unit) {
+    Surface(
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth(),
+        shape = TileShape,
+        color = WarnSoft,
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(if (count == 1) "1 bank SMS to check" else "$count bank SMS to check", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "The app wasn't sure about these, so it added nothing from them.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Ink2,
+                )
+            }
+            Text("Open", style = MaterialTheme.typography.labelLarge, color = Warn)
+        }
     }
 }
 

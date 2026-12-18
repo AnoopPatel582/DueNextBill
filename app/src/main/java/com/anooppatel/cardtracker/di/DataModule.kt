@@ -4,6 +4,7 @@ import android.content.Context
 import com.anooppatel.cardtracker.data.AppDatabase
 import com.anooppatel.cardtracker.data.CardRepository
 import com.anooppatel.cardtracker.data.SmsImporter
+import com.anooppatel.cardtracker.data.SmsReview
 import com.anooppatel.cardtracker.data.openEncryptedDatabase
 import dagger.Module
 import dagger.Provides
@@ -32,6 +33,10 @@ object DataModule {
     @Provides
     @Singleton
     fun smsImporter(database: AppDatabase, clock: Clock): SmsImporter = SmsImporter(database, clock)
+
+    @Provides
+    @Singleton
+    fun smsReview(database: AppDatabase): SmsReview = SmsReview(database)
 
     /** The one source of "today", so the repository and the screens always agree on the date. */
     @Provides
