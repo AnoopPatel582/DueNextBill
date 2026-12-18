@@ -13,9 +13,9 @@ Personal project, in development.
 | M0 | Project setup | ✅ Done (`v0.0.1`) |
 | M1 | Billing engine: cycles, bills, payment status, reminders | ✅ Done (`v0.1.0`) |
 | M2 | Data layer (Room, encryption) and CI | ✅ Done (`v0.2.0`) |
-| M3 | Manual-entry app (Compose UI) | 🚧 Next |
-| M4 | Bank SMS parsers | Planned |
-| M5 | SMS capture | Planned |
+| M3 | Manual-entry app (Compose UI) | ✅ Done |
+| M4 | Bank SMS parsers (SBI Card, ICICI) | ✅ Done |
+| M5 | SMS capture | 🚧 Next |
 | M6 | Reminder notifications | Planned |
 | M7 | Release | Planned |
 
@@ -58,6 +58,7 @@ closing = opening − payments − credits + charges + EMI
 | `app` | The Android app (Jetpack Compose UI) |
 | `core/engine` | Pure Kotlin, no Android: money, billing cycles, bills, payment status, reminders |
 | `core/data` | Encrypted Room database (cards, ledger entries, EMI installments, statement totals), schema migrations, and `CardRepository`, which feeds the stored data through the engine and publishes a live overview per card |
+| `core/sms` | Pure Kotlin, no Android: reads one bank SMS into a card event (spend, payment, refund, statement, EMI conversion), tested against a masked corpus of real messages |
 
 ## Tech stack
 
@@ -75,12 +76,13 @@ Requirements: Android Studio with the Android SDK. Gradle downloads JDK 25 autom
 
 ```bash
 ./gradlew :core:engine:test                # engine tests
+./gradlew :core:sms:test                   # SMS parser tests
 ./gradlew :core:data:testDebugUnitTest     # database tests (Robolectric, no phone needed)
 ./gradlew :core:data:connectedDebugAndroidTest  # encryption tests on a connected phone
 ./gradlew :app:assembleDebug               # build the debug APK
 ```
 
-Every pull request runs the engine and database tests, lint and a debug build on GitHub Actions (`.github/workflows/ci.yml`). The on-device encryption tests need a real phone, so they are run by hand before merging changes to the encryption code.
+Every pull request runs the engine, SMS parser and database tests, lint and a debug build on GitHub Actions (`.github/workflows/ci.yml`). The on-device encryption tests need a real phone, so they are run by hand before merging changes to the encryption code.
 
 ## Development workflow
 

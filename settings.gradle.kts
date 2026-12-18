@@ -26,3 +26,4 @@ rootProject.name = "DueNextBill"
 include(":app")
 include(":core:engine")
 include(":core:data")
+include(":core:sms")
